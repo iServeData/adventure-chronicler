@@ -159,18 +159,13 @@ local function build()
   end)
   links.mark = W.link(f, "Bookmark", function() ns.App.mark("") end)
   links.review = W.link(f, "Review", function() ns.App.review() end)
+  links.quests = W.link(f, "Quests", function() ns.App.questCheck("") end)   -- the Quest check window (0.4.1)
   links.settings = W.link(f, "Settings", function() ns.App.settingsWindow() end)
-  links.sep1 = W.text(f, "body", 12, W.MUTED); links.sep1:SetText("·")
-  links.sep2 = W.text(f, "body", 12, W.MUTED); links.sep2:SetText("·")
-  links.sep3 = W.text(f, "body", 12, W.MUTED); links.sep3:SetText("·")
-  -- Pause · Bookmark · Review · Settings, centred on the middle dot; with no session, Review · Settings.
-  links.sep2:SetPoint("BOTTOM", 0, 44)
-  links.mark:SetPoint("RIGHT", links.sep2, "LEFT", -4, 0)
-  links.sep1:SetPoint("RIGHT", links.mark, "LEFT", -4, 0)
-  links.pause:SetPoint("RIGHT", links.sep1, "LEFT", -4, 0)
-  links.review:SetPoint("LEFT", links.sep2, "RIGHT", 4, 0)
-  links.sep3:SetPoint("LEFT", links.review, "RIGHT", 4, 0)
-  links.settings:SetPoint("LEFT", links.sep3, "RIGHT", 4, 0)
+  for i = 1, 4 do
+    links["sep" .. i] = W.text(f, "body", 12, W.MUTED); links["sep" .. i]:SetText("·")
+  end
+  -- Pause · Bookmark · Review · Quests · Settings, centred as a row; with no session, Review · Quests ·
+  -- Settings. R.layoutLinks places them.
 
   -- Footer between two short rules.
   footer = W.text(f, "body", 11, W.MUTED)
@@ -194,6 +189,38 @@ local function build()
     local I = ns.ui.indicator
     if I then I.closed = false; I.update() end
   end)
+end
+
+-- The gold links as one centred row: the names in order, with a dot between each.
+R.LINKS_OPEN = { "pause", "mark", "review", "quests", "settings" }
+R.LINKS_IDLE = { "review", "quests", "settings" }
+function R.linkRow(open)
+  local names = open and R.LINKS_OPEN or R.LINKS_IDLE
+  local row = {}
+  for i, n in ipairs(names) do
+    if i > 1 then row[#row + 1] = "sep" .. (i - 1) end
+    row[#row + 1] = n
+  end
+  return row
+end
+
+function R.layoutLinks(open)
+  local row, shown, total = R.linkRow(open), {}, 0
+  for _, k in ipairs(row) do shown[k] = true end
+  for k, w in pairs(links) do w:SetShown(shown[k] == true) end
+  local function width(w)
+    return tonumber(w.GetStringWidth and w:GetStringWidth() or w:GetWidth()) or 0
+  end
+  for _, k in ipairs(row) do total = total + width(links[k]) end
+  total = total + 4 * (#row - 1)
+  local prev
+  for _, k in ipairs(row) do
+    local w = links[k]
+    w:ClearAllPoints()
+    if prev then w:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+    else w:SetPoint("BOTTOMLEFT", f, "BOTTOM", -total / 2, 44) end
+    prev = w
+  end
 end
 
 function R.refresh()
@@ -226,19 +253,8 @@ function R.refresh()
 
   buttons.start:SetShown(not open)
   buttons.note:SetShown(open); buttons.stop:SetShown(open); buttons.export:SetShown(open)
-  links.pause:SetShown(open); links.mark:SetShown(open)
-  links.sep1:SetShown(open)
   links.pause:SetText(s and s.state == "paused" and "Resume" or "Pause")
-  links.review:ClearAllPoints()
-  if open then links.review:SetPoint("LEFT", links.sep2, "RIGHT", 4, 0)
-  else links.review:SetPoint("RIGHT", links.sep2, "LEFT", -4, 0) end
-  links.sep3:ClearAllPoints()
-  if open then links.sep3:SetPoint("LEFT", links.review, "RIGHT", 4, 0)
-  else links.sep3:Hide() end
-  links.sep3:SetShown(open)
-  links.settings:ClearAllPoints()
-  if open then links.settings:SetPoint("LEFT", links.sep3, "RIGHT", 4, 0)
-  else links.settings:SetPoint("LEFT", links.sep2, "RIGHT", 4, 0) end
+  R.layoutLinks(open)
 
   footer:SetText(App.settings.include_identity and "Character name included in exports"
     or "Chat and other players never recorded")

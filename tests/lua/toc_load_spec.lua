@@ -205,7 +205,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.0", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.4.1", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -218,13 +218,17 @@ describe("addon load (stubbed)", function()
       assert.truthy(printed[printedBefore + 1]:find("(101)", 1, true))
       slash("quests")
       assert.truthy(ns.ui.questcheck.results())
+      -- The Recorder's links (0.4.1): Quests between Review and Settings, with and without a session.
+      assert.same({ "review", "sep1", "quests", "sep2", "settings" }, ns.ui.recorder.linkRow(false))
+      assert.same({ "pause", "sep1", "mark", "sep2", "review", "sep3", "quests", "sep4", "settings" },
+        ns.ui.recorder.linkRow(true))
       slash("set partyanswers off"); assert.is_false(settings.party_quest_answers)
       slash("set partyanswers on"); assert.is_true(settings.party_quest_answers)
 
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.0", ns.ui.whatsnew.current().version)
+      assert.equal("0.4.1", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

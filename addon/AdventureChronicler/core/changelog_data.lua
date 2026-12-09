@@ -4,6 +4,17 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.4.1", date = "2026-12-09", status = "prototype, unreleased",
+    title = "Quests link and a roomier Quest check",
+    changes = {
+      { kind = "New", area = "Recorder",
+        text = "A Quests link in the Recorder window, beside Review and Settings, opens the Quest check window, so you don't need to remember /ac quests." },
+      { kind = "Fixed", area = "Quests",
+        text = "The note at the bottom of the Quest check window no longer covers the last quests in the Party quests list." },
+      { kind = "Improved", area = "Quests",
+        text = "The Quest check window is bigger and can be resized from its bottom-right corner; the Party quests list grows with it." },
+    },
+  },
   { version = "0.4.0", date = "2026-12-09", status = "prototype, unreleased",
     title = "Quest check: have I done it, and Party quests",
     changes = {

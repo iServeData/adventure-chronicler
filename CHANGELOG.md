@@ -2,6 +2,12 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.1 · 2026-12-09 · Quests link and a roomier Quest check (prototype, unreleased)
+
+- **New** (Recorder): A Quests link in the Recorder window, beside Review and Settings, opens the Quest check window, so you don't need to remember /ac quests.
+- **Fixed** (Quests): The note at the bottom of the Quest check window no longer covers the last quests in the Party quests list.
+- **Improved** (Quests): The Quest check window is bigger and can be resized from its bottom-right corner; the Party quests list grows with it.
+
 ## 0.4.0 · 2026-12-09 · Quest check: have I done it, and Party quests (prototype, unreleased)
 
 - **New** (Quests): Have I done it? Type /ac quest with a quest number or part of its name, or open /ac quests, to see whether your character has done that quest, has it in the quest log now, or hasn't done it. It uses the game's own completed-quest list. Names come from your quest log and your recorded sessions; a quest number always works.

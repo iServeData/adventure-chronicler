@@ -82,8 +82,11 @@ end
 U.refresh = refresh
 
 local function build()
-  f = W().window("AdventureChroniclerQuestCheck", W().BRAND, 540, 480,
+  f = W().window("AdventureChroniclerQuestCheck", W().BRAND, 560, 560,
     { compass = true, header = 40, titleSize = 17, subtitle = "Quest check" })
+  -- Resizable from the corner grip (0.4.1): the party list grows with the window.
+  f:SetResizable(true)
+  if f.SetResizeBounds then f:SetResizeBounds(480, 480, 1100, 1000) end
   local h1 = W().text(f, "body", 13, W().GOLD)
   h1:SetPoint("TOPLEFT", 20, -54)
   h1:SetText("Have I done it?  |cffa89880a quest number, or part of its name|r")
@@ -117,7 +120,6 @@ local function build()
   askNote:SetPoint("TOPLEFT", 20, -202); askNote:SetPoint("RIGHT", -20, 0)
   askNote:SetJustifyH("LEFT")
   scroll, body = W().scroll(f, 490, 196)
-  scroll:SetPoint("TOPLEFT", 20, -224)
   empty = W().text(f, "body", 12, W().MUTED)
   empty:SetPoint("TOPLEFT", 20, -230)
   empty:SetText("Your quest log is empty.")
@@ -126,6 +128,21 @@ local function build()
   note:SetJustifyH("LEFT")
   note:SetText("Not done doesn't mean they can take it: level, class and earlier quests still apply. "
     .. "Answers aren't saved and nothing is shared for you.")
+  -- The list fills the space between the party heading and this note, so the note never covers it.
+  scroll:ClearAllPoints()
+  scroll:SetPoint("TOPLEFT", 20, -224)
+  scroll:SetPoint("RIGHT", f, "RIGHT", -34, 0)
+  scroll:SetPoint("BOTTOM", note, "TOP", 0, 12)
+  scroll:SetScript("OnSizeChanged", function(self, w)
+    body:SetWidth(tonumber(w) or 490)
+    refresh()
+  end)
+  local grip = CreateFrame("Button", nil, f)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -3, 3)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
+  grip:SetScript("OnMouseUp", function() f:StopMovingOrSizing() end)
   local close = W().button(f, "Close", 80, function() f:Hide() end)
   close:SetPoint("BOTTOMRIGHT", -18, 14)
   f:HookScript("OnShow", refresh)

@@ -8,6 +8,27 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.4.1"
+date = "2026-12-09"
+title = "Quests link and a roomier Quest check"
+status = "prototype"
+
+[[release.change]]
+area = "Recorder"
+kind = "new"
+text = "A Quests link in the Recorder window, beside Review and Settings, opens the Quest check window, so you don't need to remember /ac quests."
+
+[[release.change]]
+area = "Quests"
+kind = "fixed"
+text = "The note at the bottom of the Quest check window no longer covers the last quests in the Party quests list."
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "The Quest check window is bigger and can be resized from its bottom-right corner; the Party quests list grows with it."
+
+[[release]]
 version = "0.4.0"
 date = "2026-12-09"
 title = "Quest check: have I done it, and Party quests"
