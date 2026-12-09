@@ -19,9 +19,11 @@
 | Leaving the interface changed after a screenshot | Restores the exact previous values, retries after combat, and has a 5-second timeout. Settings are never changed permanently. |
 | Secrets or private details committed to the repository | `tools/hygiene_check.py`, with an optional private blocklist kept outside the repository, and gitleaks across the whole history in CI. Synthetic fixtures only. |
 | A compromised CI dependency | Actions pinned by commit SHA, the gitleaks download checked by SHA-256, read-only workflow permissions, and Dependabot for action updates. |
+| Party quests messages used to flood, probe or confuse | Only the ACQUEST prefix, only from members of your own group on the party, raid or instance channel, strict format (digits, commas and d, l or n), at most 40 quest numbers, a cooldown per member, and answers only to your own latest ask. Anything else is ignored. Answers say only done, in my log or not done, and are never saved. |
 | Text in repository files, uploaded logs, item names or notes that looks like instructions | Treated as data. The tools never act on it. |
 
 ## Out of scope
 
-The addon doesn't read game memory, inject into processes, intercept network traffic, automate gameplay or
+The addon doesn't read game memory, inject into processes, intercept network traffic, automate gameplay
+(Quest check only shows information; it never shares or accepts quests) or
 bypass any restriction. Values the game marks as restricted are dropped, not worked around.

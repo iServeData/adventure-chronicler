@@ -1,0 +1,315 @@
+-- Adventure Chronicler: Quest check (0.4.0). Two things, both started by the player:
+--
+-- 1. "Have I done it?" for your own character: a quest number, or part of a name from your quest log or
+--    your recorded sessions, checked with the game's own completed-quest flag.
+-- 2. Party quests: you press Ask my party, and party members who run this add-on answer, for each quest in
+--    your quest log, one of: done, in their log, or not done. Only quest numbers and those three letters
+--    travel, over the game's add-on message channel to your own party or raid. Nothing is shared for you,
+--    nothing is accepted for you, and answers are kept in memory only (never saved): names are shown while
+--    you're grouped and forgotten when you leave the group or log out.
+--
+-- Answering is a setting (Privacy): on by default, and by default it asks you once per party member per
+-- login before your add-on answers them.
+--
+-- Wire format (prefix ACQUEST, version 1, at most 255 bytes per message):
+--   ask     "1?<n>:<id>,<id>,..."         n = this ask's number (1-999); up to MAX_IDS quest numbers
+--   answer  "1=<n>:<id><s>,<id><s>,..."   s = d (done), l (in their log), n (not done); split across
+--                                         several messages when long
+-- Anything else is ignored. Quest numbers are 1 to 9999999.
+local _, ns = ...
+ns = ns or {}
+
+local QC = { answers = {}, allowed = {}, lastAsk = {}, asked = nil, askNo = 0, roster = {} }
+ns.questcheck = QC
+
+QC.PREFIX = "ACQUEST"
+QC.MAX_IDS = 40          -- quest numbers in one ask (quest logs hold fewer)
+QC.MAX_BYTES = 250       -- room under the game's 255-byte limit
+QC.ASK_COOLDOWN = 5      -- seconds between your own asks
+QC.ANSWER_COOLDOWN = 3   -- seconds between answers to the same party member
+QC.MAX_ID = 9999999
+QC.STATUS = { d = "done", l = "in_log", n = "not_done" }
+QC.LABEL = { done = "Done", in_log = "Has it", not_done = "Not done", no_addon = "No answer" }
+
+function QC.reset()
+  QC.answers, QC.allowed, QC.lastAsk, QC.asked, QC.askNo, QC.roster = {}, {}, {}, nil, 0, {}
+end
+
+-- ---------------------------------------------------------------- the game's functions
+
+local function flagged(api, id)
+  local f = (api.C_QuestLog and api.C_QuestLog.IsQuestFlaggedCompleted) or api.IsQuestFlaggedCompleted
+  if not f then return nil end
+  local ok, r = pcall(f, id)
+  if not ok then return nil end
+  return r == true
+end
+QC.flagged = flagged
+
+-- Your quest log as { [id] = title } and the ids in log order (ns.capture.quests.readLog).
+local function myLog(api)
+  local log, order = {}, {}
+  if ns.capture and ns.capture.quests and ns.capture.quests.readLog then
+    local ok, out, ord = pcall(ns.capture.quests.readLog, api)
+    if ok and type(out) == "table" then
+      for id, q in pairs(out) do log[id] = q.title or "" end
+      order = ord or {}
+    end
+  end
+  return log, order
+end
+QC.myLog = myLog
+
+-- What your own character says about one quest: "done", "in_log", "not_done", or nil when the game
+-- won't say (no completed-quest function on this client).
+function QC.status(api, id, log)
+  log = log or myLog(api)
+  if log[id] then return "in_log" end
+  local f = flagged(api, id)
+  if f == nil then return nil end
+  return f and "done" or "not_done"
+end
+
+-- -------------------------------------------------------------------- "Have I done it?"
+
+local function trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+-- Titles you've seen: your quest log first, then your recorded sessions. { [id] = title }.
+function QC.knownTitles(api, db)
+  local out = {}
+  local log = myLog(api)
+  for id, t in pairs(log) do if t ~= "" then out[id] = t end end
+  for _, s in pairs((db and db.sessions) or {}) do
+    for _, o in ipairs(s.observations or {}) do
+      local d = o.data
+      if type(o.type) == "string" and o.type:find("^quest%.") and type(d) == "table"
+          and type(d.quest_id) == "number" and type(d.title) == "string" and d.title ~= "" and not out[d.quest_id] then
+        out[d.quest_id] = d.title
+      end
+    end
+  end
+  return out
+end
+
+-- Looks up "1234", "[1234]", "quest 1234" or part of a name. Returns a list of
+-- { id, title, status } (status as QC.status) and a reason when there's nothing:
+--   "empty", "not_found" (no title you've seen matches), "too_many" (more than 8 match).
+function QC.selfCheck(api, db, query)
+  local q = trim(query)
+  if q == "" then return {}, "empty" end
+  local log = myLog(api)
+  local num = tonumber(q:match("^%[?%s*(%d+)%s*%]?$") or q:lower():match("^quest%s+(%d+)$") or "")
+  local titles = QC.knownTitles(api, db)
+  if num then
+    if num < 1 or num > QC.MAX_ID then return {}, "not_found" end
+    local title = titles[num]
+    if not title and api.C_QuestLog and api.C_QuestLog.GetTitleForQuestID then
+      local ok, t = pcall(api.C_QuestLog.GetTitleForQuestID, num)
+      if ok and type(t) == "string" and t ~= "" then title = t end
+    end
+    return { { id = num, title = title, status = QC.status(api, num, log) } }
+  end
+  local needle = q:lower()
+  local hits = {}
+  for id, t in pairs(titles) do
+    if t:lower():find(needle, 1, true) then hits[#hits + 1] = { id = id, title = t } end
+  end
+  if #hits == 0 then return {}, "not_found" end
+  table.sort(hits, function(a, b)
+    if a.title:lower() == b.title:lower() then return a.id < b.id end
+    return a.title:lower() < b.title:lower()
+  end)
+  if #hits > 8 then return {}, "too_many", #hits end
+  for _, h in ipairs(hits) do h.status = QC.status(api, h.id, log) end
+  return hits
+end
+
+function QC.selfLine(hit)
+  local name = hit.title and ("[" .. hit.title .. "]") or "That quest"
+  local what = ({ done = "you've done it", in_log = "it's in your quest log now",
+                  not_done = "you haven't done it" })[hit.status] or "the game doesn't say on this client"
+  return string.format("%s (%d): %s.", name, hit.id, what)
+end
+
+-- --------------------------------------------------------------------------- the group
+
+local function short(name) return (name or ""):match("^([^%-]+)") or name or "" end
+QC.short = short
+
+-- "RAID", "PARTY", "INSTANCE_CHAT" or nil when you're on your own.
+function QC.channel(api)
+  local inst = api.LE_PARTY_CATEGORY_INSTANCE
+  if inst and api.IsInGroup and api.IsInGroup(inst) and not (api.IsInGroup(api.LE_PARTY_CATEGORY_HOME or 1)) then
+    return "INSTANCE_CHAT"
+  end
+  if api.IsInRaid and api.IsInRaid() then return "RAID" end
+  if api.IsInGroup and api.IsInGroup() then return "PARTY" end
+  return nil
+end
+
+-- Your group's other members, by short name, in roster order: { "Name", ... }.
+function QC.members(api)
+  local out = {}
+  local raid = api.IsInRaid and api.IsInRaid()
+  local n = api.GetNumGroupMembers and api.GetNumGroupMembers() or 0
+  local me = short(api.UnitName and api.UnitName("player"))
+  for i = 1, math.min(n, 40) do
+    local unit = raid and ("raid" .. i) or ("party" .. i)
+    local name = api.UnitName and api.UnitName(unit)
+    if type(name) == "string" and name ~= "" and name ~= me then out[#out + 1] = short(name) end
+  end
+  return out
+end
+
+local function inGroup(api, sender)
+  local s = short(sender)
+  for _, m in ipairs(QC.members(api)) do if m == s then return true end end
+  return false
+end
+
+local function send(api, msg, channel)
+  local f = (api.C_ChatInfo and api.C_ChatInfo.SendAddonMessage) or api.SendAddonMessage
+  if not f then return false end
+  local ok = pcall(f, QC.PREFIX, msg, channel)
+  return ok
+end
+
+function QC.register(api)
+  local f = (api.C_ChatInfo and api.C_ChatInfo.RegisterAddonMessagePrefix) or api.RegisterAddonMessagePrefix
+  if f then pcall(f, QC.PREFIX) end
+end
+
+-- Splits "head" + items joined by commas into messages of at most MAX_BYTES.
+local function pack(head, items)
+  local out, cur = {}, head
+  for _, it in ipairs(items) do
+    local add = (cur == head and "" or ",") .. it
+    if #cur + #add > QC.MAX_BYTES then out[#out + 1] = cur; cur = head .. it else cur = cur .. add end
+  end
+  if cur ~= head or #out == 0 then out[#out + 1] = cur end
+  return out
+end
+QC.pack = pack
+
+local function parseIds(list)
+  local ids, seen = {}, {}
+  if type(list) ~= "string" or list == "" or #list > QC.MAX_BYTES or list:find("[^%d,]") then return nil end
+  for part in list:gmatch("[^,]+") do
+    local id = tonumber(part)
+    if not id or id < 1 or id > QC.MAX_ID or #part > 7 then return nil end
+    if not seen[id] then seen[id] = true; ids[#ids + 1] = id end
+    if #ids > QC.MAX_IDS then return nil end
+  end
+  return #ids > 0 and ids or nil
+end
+
+-- Ask your group about the quests in your log. Returns true, or false and why:
+-- "alone", "empty" (nothing in your log), "wait" (asked moments ago), "unsupported".
+function QC.ask(api, now)
+  local channel = QC.channel(api)
+  if not channel then return false, "alone" end
+  if QC.asked and now - QC.asked.at < QC.ASK_COOLDOWN then return false, "wait" end
+  local _, order = myLog(api)
+  local ids = {}
+  for _, id in ipairs(order) do if #ids < QC.MAX_IDS then ids[#ids + 1] = tostring(id) end end
+  if #ids == 0 then return false, "empty" end
+  QC.askNo = QC.askNo % 999 + 1
+  QC.asked = { no = QC.askNo, at = now, ids = {} }
+  for _, id in ipairs(ids) do QC.asked.ids[#QC.asked.ids + 1] = tonumber(id) end
+  QC.answers = {}
+  local sent = true
+  for _, msg in ipairs(pack("1?" .. QC.askNo .. ":", ids)) do sent = send(api, msg, channel) and sent end
+  if not sent then return false, "unsupported" end
+  return true
+end
+
+-- Your answer to one ask: the messages to send.
+function QC.answerMessages(api, no, ids)
+  local log = myLog(api)
+  local items = {}
+  for _, id in ipairs(ids) do
+    local st = QC.status(api, id, log)
+    local c = st == "done" and "d" or st == "in_log" and "l" or "n"
+    if st ~= nil then items[#items + 1] = id .. c end
+  end
+  if #items == 0 then return {} end
+  return pack("1=" .. no .. ":", items)
+end
+
+-- Handles one add-on message. settings: party_quest_answers, party_quest_ask_first. confirm(sender, n, go)
+-- is called when the player should be asked first (go() answers). Returns what happened, for tests:
+-- "answered", "asking", "ignored", "stored".
+function QC.onMessage(api, settings, now, prefix, msg, channel, sender, confirm)
+  if prefix ~= QC.PREFIX or type(msg) ~= "string" or #msg > 255 then return "ignored" end
+  local me = short(api.UnitName and api.UnitName("player"))
+  if short(sender) == me then return "ignored" end
+  if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return "ignored" end
+  if not inGroup(api, sender) then return "ignored" end
+  local kind, no, rest = msg:match("^1([%?=])(%d%d?%d?):(.*)$")
+  no = tonumber(no)
+  if not kind or not no then return "ignored" end
+  local who = short(sender)
+  if kind == "?" then
+    if not settings.party_quest_answers then return "ignored" end
+    local ids = parseIds(rest)
+    if not ids then return "ignored" end
+    if QC.lastAsk[who] and now - QC.lastAsk[who] < QC.ANSWER_COOLDOWN then return "ignored" end
+    QC.lastAsk[who] = now
+    local reply = function()
+      for _, m in ipairs(QC.answerMessages(api, no, ids)) do send(api, m, QC.channel(api) or channel) end
+    end
+    if settings.party_quest_ask_first and not QC.allowed[who] then
+      if confirm then confirm(who, #ids, function() QC.allowed[who] = true; reply() end) end
+      return "asking"
+    end
+    reply()
+    return "answered"
+  end
+  -- an answer: only to your latest ask, and only about quests you asked about
+  if not QC.asked or no ~= QC.asked.no then return "ignored" end
+  if type(rest) ~= "string" or rest == "" or rest:find("[^%ddln,]") then return "ignored" end
+  local wanted = {}
+  for _, id in ipairs(QC.asked.ids) do wanted[id] = true end
+  local got = QC.answers[who] or {}
+  local any = false
+  for part in rest:gmatch("[^,]+") do
+    local id, s = part:match("^(%d+)([dln])$")
+    id = tonumber(id)
+    if id and wanted[id] then got[id] = QC.STATUS[s]; any = true end
+  end
+  if not any then return "ignored" end
+  QC.answers[who] = got
+  return "stored"
+end
+
+-- Someone left: forget their answers. Left the group: forget everything.
+function QC.onRoster(api)
+  local members = QC.members(api)
+  if #members == 0 then QC.answers, QC.allowed, QC.lastAsk, QC.asked = {}, {}, {}, nil; return end
+  local keep = {}
+  for _, m in ipairs(members) do keep[m] = true end
+  for who in pairs(QC.answers) do if not keep[who] then QC.answers[who] = nil end end
+  for who in pairs(QC.allowed) do if not keep[who] then QC.allowed[who] = nil end end
+end
+
+-- The rows the Party quests window shows: one per quest in your log, with every group member's answer.
+-- { { id, title, you = status, members = { { name, status } ... }, share = { names not done } } }
+function QC.rows(api)
+  local log, order = myLog(api)
+  local members = QC.members(api)
+  table.sort(members, function(a, b) return a:lower() < b:lower() end)
+  local out = {}
+  for _, id in ipairs(order) do
+    local row = { id = id, title = log[id] ~= "" and log[id] or ("Quest " .. id), members = {}, share = {} }
+    for _, m in ipairs(members) do
+      local st = QC.answers[m] and QC.answers[m][id] or (QC.answers[m] and "not_answered") or "no_addon"
+      if st == "not_answered" then st = "no_addon" end
+      row.members[#row.members + 1] = { name = m, status = st }
+      if st == "not_done" then row.share[#row.share + 1] = m end
+    end
+    out[#out + 1] = row
+  end
+  return out, members
+end
+
+return QC

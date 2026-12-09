@@ -17,6 +17,9 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LOGOUT")
+-- Quest check (0.4.0): Party quests answers, and forgetting them when the group changes.
+pcall(frame.RegisterEvent, frame, "CHAT_MSG_ADDON")
+pcall(frame.RegisterEvent, frame, "GROUP_ROSTER_UPDATE")
 -- pcall: an event this client doesn't have (for example ITEM_DATA_LOAD_RESULT on an older client)
 -- must not stop the others from registering.
 for event in pairs(handlers) do pcall(frame.RegisterEvent, frame, event) end
@@ -26,6 +29,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if ... == ADDON then App.load() end
     return
   elseif event == "PLAYER_LOGIN" then
+    ns.questcheck.register(App.api)
     App.recover()
     return
   elseif event == "PLAYER_LOGOUT" then
@@ -33,6 +37,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
     return
   end
   if not App.loaded then return end
+  if event == "CHAT_MSG_ADDON" or event == "GROUP_ROSTER_UPDATE" then
+    local ok, err = pcall(event == "CHAT_MSG_ADDON" and App.onAddonMessage or App.onRoster, ...)
+    if not ok then App.noteError(event, err) end
+    if event == "CHAT_MSG_ADDON" then return end
+  end
   local list = handlers[event]
   if not list then return end
   for _, fn in ipairs(list) do

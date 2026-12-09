@@ -8,6 +8,27 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.4.0"
+date = "2026-12-09"
+title = "Quest check: have I done it, and Party quests"
+status = "prototype"
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Have I done it? Type /ac quest with a quest number or part of its name, or open /ac quests, to see whether your character has done that quest, has it in the quest log now, or hasn't done it. It uses the game's own completed-quest list. Names come from your quest log and your recorded sessions; a quest number always works."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Party quests in the Quest check window: press Ask my party, and party members who also run Adventure Chronicler answer for each quest in your log: Done, Has it or Not done. Quests a member hasn't done show \"Could share with\" their name. It never shares or accepts a quest for you, and level, class and earlier quests still decide whether they can take it."
+
+[[release.change]]
+area = "Settings"
+kind = "new"
+text = "Two Privacy settings: Answer my party's quest checks (on), and Ask me before answering someone new (on: once per party member each login). Only quest numbers and done, in my log or not done are sent, only to your own party or raid. Answers and names are kept in memory only and are forgotten when you leave the group or log out. /ac set partyanswers off turns answering off."
+
+[[release]]
 version = "0.3.8"
 date = "2026-11-26"
 title = "What's new is easier to read"

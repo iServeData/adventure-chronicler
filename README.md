@@ -23,9 +23,13 @@ or a Markdown, text or HTML file.
   with their objectives and progress, quest turn-ins and reward choices, battleground results, your own deaths, and bookmarks.
 - Off by default: personal loot, your character name and realm in exports, and the "start recording?" prompt
   when you enter an instance.
-- Never: chat or whispers, other players' names, Battle.net identifiers, party member names, the combat log,
-  telemetry, network access or automation. The addon can't send anything anywhere. Exporting means you copy
-  text yourself.
+- Never recorded: chat or whispers, other players' names, Battle.net identifiers, party member names, the
+  combat log. No telemetry, network access or automation. Exporting means you copy text yourself.
+- Quest check (0.4.0): `/ac quest <number or name>` says whether you've done a quest. In the Quest check
+  window, Ask my party sends the quest numbers in your log to your own party or raid through the game's add-on
+  messages, and members who run the add-on answer done, in their log or not done. That's the only thing it
+  ever sends, only when someone presses the button, and answers are never saved. See
+  [docs/privacy.md](docs/privacy.md).
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.
@@ -48,6 +52,8 @@ or a Markdown, text or HTML file.
 | `/ac link <https://...>` | Set the address the export window says to paste the code at. It starts as your community's address (or the placeholder `https://example.com/import` in the public build); `/ac link clear` goes back to it |
 | `/ac settings` (or `/ac options`) | Open the Settings window: Community, Export, Options (searchable, by category) and Help |
 | `/ac community <https://...>` | Set the invite shown on the Community tab and in Report a problem; `/ac community clear` goes back to the add-on's |
+| `/ac quest <number or name>` | Have I done this quest? Says in chat: done, in your quest log, or not done |
+| `/ac quests` | The Quest check window: Have I done it?, and Party quests (Ask my party) |
 | `/ac report` | Report a problem: a short report to copy, with versions, settings and the last error the add-on caught. No names |
 | `/ac whatsnew` | Show what changed in each version. It also opens once after an update (`/ac set whatsnew off` to stop that) |
 | `/ac set lootquality all\|common\|uncommon\|rare\|epic` | Lowest loot quality recorded. `/ac set lootquest`, `loottrade` and `lootjunk on\|off` leave out quest items, trade goods and grey items |

@@ -106,5 +106,10 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 77 | Open `/ac review`, then click Settings in the Recorder; open What's new and Report a problem from Settings | Each window opens in front of the others; clicking a window brings it to the front (0.3.7) |
 | 78 | Open an event's details panel, then delete every session in the review window | The details panel closes; Rename and Filter are hidden while there are no sessions, and come back when you start one |
 | 79 | `/ac whatsnew`; page through a few versions, including one with a command such as `/ac link` | Labels read "NEW · Review" in dark green, amber or blue; area names and commands are easy to read on the parchment (0.3.8) |
+| 80 | `/ac quest` with the number of a quest you've turned in, one in your log, and one you haven't done | "you've done it", "it's in your quest log now", "you haven't done it" (0.4.0) |
+| 81 | `/ac quest` with part of a quest name from your log; then `/ac quests` and use Check | The same answers in chat and in the window |
+| 82 | In a party with a second account running 0.4.0: Ask my party | The other account gets the "asks which of N quests" popup once; after Answer, your window shows Done / Has it / Not done for that member and "Could share with" on quests they haven't done |
+| 83 | Ask again within 5 seconds; a member without the add-on in the party; the member leaves the party | "Asked a moment ago"; the member without it shows "No answer"; the one who left disappears from the window |
+| 84 | `/ac set partyanswers off` on the second account, then Ask my party | No popup and no answer from that account |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

@@ -219,6 +219,8 @@ local HELP_LINES = {
   { "/ac note, /ac mark", "a note or a bookmark" },
   { "/ac review", "your sessions, with a filter" },
   { "/ac export", "copy an import code" },
+  { "/ac quest <number or name>", "have I done it?" },
+  { "/ac quests", "Quest check and Party quests" },
   { "/ac settings", "this window" },
   { "/ac set minimap off", "hide the compass" },
   { "/ac help", "every command, in chat" },

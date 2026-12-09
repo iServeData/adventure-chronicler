@@ -1,0 +1,148 @@
+-- MOCKED tests for Quest check (0.4.0): the self check, the party ask and answer messages, and what is
+-- ignored. They use a fake game API; whether WoW Forever has these functions is checked in the client.
+local H = require("tests.lua.helper")
+
+local function game(over)
+  local api = H.api()
+  api.done = { [101] = true }
+  api.log = { { questID = 202, title = "Fixture Wolves" }, { questID = 303, title = "Fixture Letters" } }
+  api.sent = {}
+  api.group = { "Fixturea", "Fixtureb" }
+  api.C_QuestLog = {
+    IsQuestFlaggedCompleted = function(id) return api.done[id] == true end,
+    GetNumQuestLogEntries = function() return #api.log end,
+    GetInfo = function(i) local q = api.log[i]; return q and { questID = q.questID, title = q.title, level = 10 } end,
+    GetQuestObjectives = function() return {} end,
+    GetTitleForQuestID = function(id) return id == 101 and "Fixture Old Quest" or nil end,
+  }
+  api.C_ChatInfo = { SendAddonMessage = function(p, m, c) api.sent[#api.sent + 1] = { p, m, c } end,
+                     RegisterAddonMessagePrefix = function() end }
+  api.IsInGroup = function() return #api.group > 0 end
+  api.IsInRaid = function() return false end
+  api.GetNumGroupMembers = function() return #api.group end
+  api.UnitName = function(u)
+    if u == "player" then return "Fixtureme" end
+    local i = tonumber(u:match("^party(%d+)$") or "")
+    return i and api.group[i] or nil
+  end
+  for k, v in pairs(over or {}) do api[k] = v end
+  return api
+end
+
+local ON = { party_quest_answers = true, party_quest_ask_first = false }
+
+describe("Quest check", function()
+  local ns, QC
+  before_each(function() ns = H.load(); QC = ns.questcheck; QC.reset() end)
+
+  it("checks your own character by quest number", function()
+    local api = game()
+    local hits = QC.selfCheck(api, {}, "101")
+    assert.are.equal("done", hits[1].status)
+    assert.are.equal("Fixture Old Quest", hits[1].title)
+    assert.are.equal("not_done", QC.selfCheck(api, {}, "[999]")[1].status)
+    assert.are.equal("in_log", QC.selfCheck(api, {}, "quest 202")[1].status)
+    assert.truthy(QC.selfLine(hits[1]):find("you've done it", 1, true))
+  end)
+
+  it("finds names in your log and your recorded sessions", function()
+    local api = game()
+    local db = { sessions = { a = { observations = {
+      { type = "quest.turned_in", data = { quest_id = 101, title = "Fixture Old Quest" } } } } } }
+    local hits = QC.selfCheck(api, db, "old quest")
+    assert.are.equal(101, hits[1].id)
+    assert.are.equal("done", hits[1].status)
+    assert.are.equal("in_log", QC.selfCheck(api, db, "WOLVES")[1].status)
+    local _, why = QC.selfCheck(api, db, "dragons")
+    assert.are.equal("not_found", why)
+    local _, empty = QC.selfCheck(api, db, "  ")
+    assert.are.equal("empty", empty)
+  end)
+
+  it("says the game doesn't say when the client has no completed-quest function", function()
+    local api = game()
+    api.C_QuestLog.IsQuestFlaggedCompleted = nil
+    local hits = QC.selfCheck(api, {}, "999")
+    assert.is_nil(hits[1].status)
+    assert.truthy(QC.selfLine(hits[1]):find("doesn't say", 1, true))
+  end)
+
+  it("asks the party about the quests in your log, only when grouped", function()
+    local api = game()
+    assert.is_true(QC.ask(api, 100))
+    assert.are.same({ "ACQUEST", "1?1:202,303", "PARTY" }, api.sent[1])
+    local ok, why = QC.ask(api, 102)
+    assert.is_false(ok); assert.are.equal("wait", why)
+    api.group = {}
+    local ok2, why2 = QC.ask(api, 200)
+    assert.is_false(ok2); assert.are.equal("alone", why2)
+  end)
+
+  it("answers with done, in my log or not done only", function()
+    local api = game()
+    assert.are.equal("answered", QC.onMessage(api, ON, 10, "ACQUEST", "1?4:101,202,999", "PARTY", "Fixturea"))
+    assert.are.same({ "ACQUEST", "1=4:101d,202l,999n", "PARTY" }, api.sent[1])
+  end)
+
+  it("asks first, once per member, and never answers with the setting off", function()
+    local api = game()
+    local asked
+    local s = { party_quest_answers = true, party_quest_ask_first = true }
+    assert.are.equal("asking", QC.onMessage(api, s, 10, "ACQUEST", "1?1:101", "PARTY", "Fixturea",
+      function(who, n, go) asked = { who, n }; go() end))
+    assert.are.same({ "Fixturea", 1 }, asked)
+    assert.are.equal(1, #api.sent)
+    assert.are.equal("answered", QC.onMessage(api, s, 20, "ACQUEST", "1?2:101", "PARTY", "Fixturea-Realm"))
+    assert.are.equal("ignored", QC.onMessage(api, { party_quest_answers = false }, 30, "ACQUEST", "1?3:101",
+      "PARTY", "Fixtureb"))
+  end)
+
+  it("ignores strangers, yourself, other channels, bad numbers and floods", function()
+    local api = game()
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:101", "PARTY", "Stranger"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:101", "PARTY", "Fixtureme"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:101", "WHISPER", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "OTHER", "1?1:101", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:abc", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:0", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:12345678", "PARTY", "Fixturea"))
+    local many = {}
+    for i = 1, 41 do many[#many + 1] = tostring(i) end
+    assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:" .. table.concat(many, ","), "PARTY",
+      "Fixturea"))
+    assert.are.equal("answered", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:101", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 2, "ACQUEST", "1?2:101", "PARTY", "Fixturea"))
+  end)
+
+  it("keeps answers to your latest ask in memory and shows who you could share with", function()
+    local api = game()
+    QC.ask(api, 100)
+    assert.are.equal("stored", QC.onMessage(api, ON, 101, "ACQUEST", "1=1:202d,303n,999n", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 101, "ACQUEST", "1=7:202d", "PARTY", "Fixtureb"))
+    local rows = QC.rows(api)
+    assert.are.equal(2, #rows)
+    assert.are.same({ { name = "Fixturea", status = "done" }, { name = "Fixtureb", status = "no_addon" } },
+      rows[1].members)
+    assert.are.same({ "Fixturea" }, rows[2].share)
+    api.group = { "Fixtureb" }
+    QC.onRoster(api)
+    assert.is_nil(QC.answers.Fixturea)
+    api.group = {}
+    QC.onRoster(api)
+    assert.is_nil(QC.asked)
+  end)
+
+  it("splits long answers under the game's message limit", function()
+    local items = {}
+    for i = 1, 40 do items[#items + 1] = tostring(1000000 + i) .. "d" end
+    local msgs = QC.pack("1=5:", items)
+    assert.is_true(#msgs >= 2)
+    for _, m in ipairs(msgs) do assert.is_true(#m <= 250); assert.truthy(m:find("^1=5:")) end
+  end)
+
+  it("never saves answers or names", function()
+    local src = H.read("addon/AdventureChronicler/core/questcheck.lua")
+    assert.is_nil(src:find("AdventureChroniclerDB", 1, true))
+    assert.is_nil(src:find("AdventureChroniclerCharDB", 1, true))
+  end)
+end)

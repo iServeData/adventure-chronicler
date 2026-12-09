@@ -48,3 +48,12 @@ StaticPopupDialogs["ADVENTURECHRONICLER_CONTINUE"] = {
   OnAccept = function(_, data) ns.App.continue(data.id, true) end,
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
+
+-- Quest check (0.4.0): a party member asked; answer only after a yes (once per member per login).
+StaticPopupDialogs["ADVENTURECHRONICLER_PARTY_ANSWER"] = {
+  text = "%s asks which of %s quests you've done (Adventure Chronicler Quest check). Answer them? Only done, "
+    .. "in your log or not done is sent.",
+  button1 = "Answer", button2 = "Not now",
+  OnAccept = function(_, data) if data and data.go then data.go() end end,
+  timeout = 30, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}

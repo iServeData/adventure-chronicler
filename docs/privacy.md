@@ -2,7 +2,8 @@
 
 Adventure Chronicler keeps everything on your computer, in the game's normal saved-data files. It has no
 network access, no telemetry and no analytics. Nothing leaves your computer unless you copy an export and
-paste it somewhere yourself.
+paste it somewhere yourself, with one exception you control: Party quests (below), which talks only to your
+own party or raid inside the game.
 
 ## When it records
 
@@ -40,6 +41,23 @@ Battle.net identifiers, the combat log, your location coordinates, or anything a
 | Game client version, build and locale | Included, to help with compatibility |
 
 Before you copy it, the export dialog says whether your name is included.
+
+## Quest check and Party quests (0.4.0)
+
+- **Have I done it?** (`/ac quest`, or the Quest check window) asks the game about your own character. Nothing
+  is sent.
+- **Ask my party** sends, through the game's add-on messages to your own party or raid only, the quest numbers
+  in your quest log. It's sent only when you press the button.
+- Party members who run Adventure Chronicler answer with one letter per quest: done, in their log or not
+  done. Nothing else: no names, levels, objectives or anything from their sessions.
+- Answering is a Privacy setting: **Answer my party's quest checks** (on) and **Ask me before answering
+  someone new** (on: a popup, once per party member each time you log in). `/ac set partyanswers off` stops
+  answering.
+- Questions from anyone who isn't in your group, or on any other channel, are ignored.
+- Answers and party members' names are kept in memory only, shown in the window while you're grouped, and
+  forgotten when someone leaves, you leave the group, or you log out. They're never saved, recorded in a
+  session or exported.
+- It never shares, accepts or abandons a quest for you.
 
 ## Report a problem
 

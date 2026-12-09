@@ -18,11 +18,14 @@ local HELP = {
   "/ac settings  open the settings window (Community, Export, Options, Help)",
   "/ac link <https://...>  set where the import code goes (/ac link clear goes back)",
   "/ac community <https://...>  set your community invite (/ac community clear goes back)",
+  "/ac quest <number or name>  have I done this quest? (says in chat)",
+  "/ac quests  the Quest check window: Have I done it? and Party quests",
   "/ac report  copy a short problem report (version and settings, no log or names)",
   "/ac whatsnew  what changed in each version",
   "/ac set <setting> on|off  change a setting in chat",
   "/ac set lootquality all|common|uncommon|rare|epic  lowest loot quality recorded",
   "/ac set minimap off|on  hide or show the compass button on the minimap",
+  "/ac set partyanswers off|on  answer your party's quest checks (partyaskfirst: ask you first)",
   "/ac set buttons off|on  hide or show the small buttons on the mini recorder",
   "/ac version",
 }
@@ -33,6 +36,7 @@ local SETTABLE = {
   questtext = "record_quest_text", minimap = "minimap_button",
   lootquest = "loot_skip_quest", loottrade = "loot_skip_trade", lootjunk = "loot_skip_junk",
   whatsnew = "whats_new_on_update",
+  partyanswers = "party_quest_answers", partyaskfirst = "party_quest_ask_first",
 }
 local QUALITY = { all = 0, poor = 0, common = 1, uncommon = 2, rare = 3, epic = 4 }
 
@@ -61,6 +65,8 @@ function ns.handleSlash(msg)
   elseif cmd == "link" then App.setLink(rest)
   elseif cmd == "options" or cmd == "settings" or cmd == "config" then App.settingsWindow("Options")
   elseif cmd == "community" then App.setInvite(rest)
+  elseif cmd == "quest" or cmd == "done" then App.questCheck(rest)
+  elseif cmd == "quests" or cmd == "party" then App.partyQuests()
   elseif cmd == "report" then App.reportProblem()
   elseif cmd == "whatsnew" or cmd == "news" or cmd == "changelog" then App.whatsNew()
   elseif cmd == "set" then
@@ -80,7 +86,8 @@ function ns.handleSlash(msg)
     end
     local key = name and SETTABLE[name]
     if not key or VALUES[val] == nil then App.print("Usage: /ac set <" ..
-      "prompt|pvp|loot|identity|classlevel|buttons|questtext|minimap|lootquest|loottrade|lootjunk|whatsnew> on|off")
+      "prompt|pvp|loot|identity|classlevel|buttons|questtext|minimap|lootquest|loottrade|lootjunk|whatsnew|"
+        .. "partyanswers|partyaskfirst> on|off")
       return
     end
     App.settings[key] = VALUES[val]

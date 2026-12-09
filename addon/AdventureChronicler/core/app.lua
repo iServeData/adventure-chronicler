@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.3.8"
+App.VERSION = "0.4.0"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -28,6 +28,8 @@ App.DEFAULT_SETTINGS = {
   loot_skip_junk = false,
   whats_new_on_update = true,   -- open What's new once after the add-on is updated
   last_seen_version = "",       -- the version What's new last opened for ("" = a fresh install: not shown)
+  party_quest_answers = true,   -- answer a party member's Quest check (done / in my log / not done only)
+  party_quest_ask_first = true, -- ask me once per party member per login before answering them
 }
 
 App.RETIRED_SETTINGS = { "show_indicator", "indicator_minimized" }
@@ -400,6 +402,43 @@ function App.checkWhatsNew()
   if App.settings.whats_new_on_update ~= true then return false end
   App.whatsNew(App.VERSION)
   return true
+end
+
+-- Quest check (0.4.0). "/ac quest 1234" or "/ac quest wolves" says in chat; no text opens the window.
+function App.questCheck(query)
+  query = query or ""
+  if query == "" then
+    if ns.ui and ns.ui.questcheck then ns.ui.questcheck.open() end
+    return
+  end
+  local QC = ns.questcheck
+  local hits, why, n = QC.selfCheck(api, App.db, query)
+  if why == "not_found" then
+    App.print("No quest you've seen matches \"" .. query .. "\". Try its quest number: /ac quest 1234.")
+  elseif why == "too_many" then App.print(n .. " quests match. Type more of the name, or /ac quests.")
+  elseif why == "empty" then App.print("Usage: /ac quest <quest number or part of its name>")
+  else for _, h in ipairs(hits) do App.print(QC.selfLine(h)) end end
+end
+
+function App.partyQuests()
+  if ns.ui and ns.ui.questcheck then ns.ui.questcheck.open() end
+end
+
+-- Add-on messages and group changes for Party quests. Never recorded in a session.
+function App.onAddonMessage(prefix, msg, channel, sender)
+  local QC = ns.questcheck
+  local r = QC.onMessage(api, App.settings, App.now(), prefix, msg, channel, sender, function(who, n, go)
+    if api.StaticPopup_Show then
+      api.StaticPopup_Show("ADVENTURECHRONICLER_PARTY_ANSWER", who, tostring(n), { go = go })
+    end
+  end)
+  if r == "stored" and ns.ui and ns.ui.questcheck then ns.ui.questcheck.refresh() end
+  return r
+end
+
+function App.onRoster()
+  ns.questcheck.onRoster(api)
+  if ns.ui and ns.ui.questcheck then ns.ui.questcheck.refresh() end
 end
 
 function App.reportProblem()
