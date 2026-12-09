@@ -5,7 +5,7 @@ ns = ns or {}
 
 ns.CHANGELOG = {
   { version = "0.4.1", date = "2026-12-09", status = "prototype, unreleased",
-    title = "Quests link and a roomier Quest check",
+    title = "Quests link, Has it without the add-on, and a roomier Quest check",
     changes = {
       { kind = "New", area = "Recorder",
         text = "A Quests link in the Recorder window, beside Review and Settings, opens the Quest check window, so you don't need to remember /ac quests." },
@@ -13,6 +13,8 @@ ns.CHANGELOG = {
         text = "The note at the bottom of the Quest check window no longer covers the last quests in the Party quests list." },
       { kind = "Improved", area = "Quests",
         text = "The Quest check window is bigger and can be resized from its bottom-right corner; the Party quests list grows with it." },
+      { kind = "New", area = "Quests",
+        text = "Party quests shows Has it by itself for group members near you who have the quest in their log, even if they don't run Adventure Chronicler; it updates as their quest log changes. The game doesn't tell add-ons about other players' completed quests, so Done and Not done still come from Ask my party." },
     },
   },
   { version = "0.4.0", date = "2026-12-09", status = "prototype, unreleased",

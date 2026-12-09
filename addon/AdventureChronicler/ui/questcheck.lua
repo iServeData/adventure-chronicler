@@ -71,7 +71,9 @@ local function refresh()
   local channel = QC().channel(api)
   askButton:SetEnabled(channel ~= nil and #list > 0)
   if not channel then askNote:SetText("Join a party to ask.")
-  elseif not QC().asked then askNote:SetText(#members .. " in your group. Nothing is asked until you press it.")
+  elseif not QC().asked then
+    askNote:SetText(#members .. " in your group. Has it shows by itself for members near you; for Done and Not "
+      .. "done, press Ask my party (they need Adventure Chronicler).")
   else
     local n = 0
     for _ in pairs(QC().answers) do n = n + 1 end
@@ -117,11 +119,11 @@ local function build()
   end, "gold", 26)
   askButton:SetPoint("TOPRIGHT", -18, -178)
   askNote = W().text(f, "body", 11, W().MUTED)
-  askNote:SetPoint("TOPLEFT", 20, -202); askNote:SetPoint("RIGHT", -20, 0)
+  askNote:SetPoint("TOPLEFT", 20, -208); askNote:SetPoint("RIGHT", -20, 0)
   askNote:SetJustifyH("LEFT")
   scroll, body = W().scroll(f, 490, 196)
   empty = W().text(f, "body", 12, W().MUTED)
-  empty:SetPoint("TOPLEFT", 20, -230)
+  empty:SetPoint("TOPLEFT", 20, -244)
   empty:SetText("Your quest log is empty.")
   local note = W().text(f, "body", 11, W().MUTED)
   note:SetPoint("BOTTOMLEFT", 20, 48); note:SetPoint("RIGHT", -20, 0)
@@ -130,7 +132,7 @@ local function build()
     .. "Answers aren't saved and nothing is shared for you.")
   -- The list fills the space between the party heading and this note, so the note never covers it.
   scroll:ClearAllPoints()
-  scroll:SetPoint("TOPLEFT", 20, -224)
+  scroll:SetPoint("TOPLEFT", 20, -238)
   scroll:SetPoint("RIGHT", f, "RIGHT", -34, 0)
   scroll:SetPoint("BOTTOM", note, "TOP", 0, 12)
   scroll:SetScript("OnSizeChanged", function(self, w)

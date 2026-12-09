@@ -8,6 +8,10 @@
 --    nothing is accepted for you, and answers are kept in memory only (never saved): names are shown while
 --    you're grouped and forgotten when you leave the group or log out.
 --
+-- 3. (0.4.1) Without anyone pressing anything, the game itself says which party members near you have a quest
+--    from your log in their log ("Has it"), whether or not they run this add-on. The game says nothing about
+--    other players' completed quests, so "Done" and "Not done" still need their add-on to answer.
+--
 -- Answering is a setting (Privacy): on by default, and by default it asks you once per party member per
 -- login before your add-on answers them.
 --
@@ -161,6 +165,41 @@ function QC.members(api)
   return out
 end
 
+-- { [short name] = unit token } for the group's other members (party1.., raid1..).
+function QC.units(api)
+  local out = {}
+  local raid = api.IsInRaid and api.IsInRaid()
+  local n = api.GetNumGroupMembers and api.GetNumGroupMembers() or 0
+  local me = short(api.UnitName and api.UnitName("player"))
+  for i = 1, math.min(n, 40) do
+    local unit = raid and ("raid" .. i) or ("party" .. i)
+    local name = api.UnitName and api.UnitName(unit)
+    if type(name) == "string" and name ~= "" and name ~= me then out[short(name)] = unit end
+  end
+  return out
+end
+
+-- Does the game say this group member has quest `id` in their log? true, false, or nil when this client
+-- has no such function. The game only knows for members near you; a false can mean out of range.
+function QC.unitOnQuest(api, unit, id)
+  if not unit then return nil end
+  local tries = {
+    api.C_QuestLog and api.C_QuestLog.IsUnitOnQuest and function() return api.C_QuestLog.IsUnitOnQuest(unit, id) end,
+    api.IsUnitOnQuestByQuestID and function() return api.IsUnitOnQuestByQuestID(id, unit) end,
+  }
+  local any = false
+  for i = 1, 2 do
+    local f = tries[i]
+    if f then
+      any = true
+      local ok, r = pcall(f)
+      if ok and (r == true or r == 1) then return true end
+    end
+  end
+  if any then return false end
+  return nil
+end
+
 local function inGroup(api, sender)
   local s = short(sender)
   for _, m in ipairs(QC.members(api)) do if m == s then return true end end
@@ -298,13 +337,18 @@ function QC.rows(api)
   local log, order = myLog(api)
   local members = QC.members(api)
   table.sort(members, function(a, b) return a:lower() < b:lower() end)
+  local units = QC.units(api)
   local out = {}
   for _, id in ipairs(order) do
     local row = { id = id, title = log[id] ~= "" and log[id] or ("Quest " .. id), members = {}, share = {} }
     for _, m in ipairs(members) do
       local st = QC.answers[m] and QC.answers[m][id] or (QC.answers[m] and "not_answered") or "no_addon"
       if st == "not_answered" then st = "no_addon" end
-      row.members[#row.members + 1] = { name = m, status = st }
+      if st == "no_addon" and QC.unitOnQuest(api, units[m], id) then
+        row.members[#row.members + 1] = { name = m, status = "in_log", seen = true }   -- the game says so
+      else
+        row.members[#row.members + 1] = { name = m, status = st }
+      end
       if st == "not_done" then row.share[#row.share + 1] = m end
     end
     out[#out + 1] = row

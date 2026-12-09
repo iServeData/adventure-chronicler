@@ -2,11 +2,12 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
-## 0.4.1 · 2026-12-09 · Quests link and a roomier Quest check (prototype, unreleased)
+## 0.4.1 · 2026-12-09 · Quests link, Has it without the add-on, and a roomier Quest check (prototype, unreleased)
 
 - **New** (Recorder): A Quests link in the Recorder window, beside Review and Settings, opens the Quest check window, so you don't need to remember /ac quests.
 - **Fixed** (Quests): The note at the bottom of the Quest check window no longer covers the last quests in the Party quests list.
 - **Improved** (Quests): The Quest check window is bigger and can be resized from its bottom-right corner; the Party quests list grows with it.
+- **New** (Quests): Party quests shows Has it by itself for group members near you who have the quest in their log, even if they don't run Adventure Chronicler; it updates as their quest log changes. The game doesn't tell add-ons about other players' completed quests, so Done and Not done still come from Ask my party.
 
 ## 0.4.0 · 2026-12-09 · Quest check: have I done it, and Party quests (prototype, unreleased)
 

@@ -10,7 +10,7 @@
 [[release]]
 version = "0.4.1"
 date = "2026-12-09"
-title = "Quests link and a roomier Quest check"
+title = "Quests link, Has it without the add-on, and a roomier Quest check"
 status = "prototype"
 
 [[release.change]]
@@ -27,6 +27,11 @@ text = "The note at the bottom of the Quest check window no longer covers the la
 area = "Quests"
 kind = "improved"
 text = "The Quest check window is bigger and can be resized from its bottom-right corner; the Party quests list grows with it."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Party quests shows Has it by itself for group members near you who have the quest in their log, even if they don't run Adventure Chronicler; it updates as their quest log changes. The game doesn't tell add-ons about other players' completed quests, so Done and Not done still come from Ask my party."
 
 [[release]]
 version = "0.4.0"

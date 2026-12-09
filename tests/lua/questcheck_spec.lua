@@ -132,6 +132,32 @@ describe("Quest check", function()
     assert.is_nil(QC.asked)
   end)
 
+  it("shows Has it from the game for members without the add-on (0.4.1)", function()
+    local api = game()
+    api.C_QuestLog.IsUnitOnQuest = function(unit, id) return unit == "party2" and id == 303 end
+    local rows = QC.rows(api)
+    assert.are.same({ name = "Fixtureb", status = "no_addon" }, rows[1].members[2])
+    assert.are.same({ name = "Fixtureb", status = "in_log", seen = true }, rows[2].members[2])
+    assert.are.same({}, rows[2].share)                     -- the game never says Not done
+    QC.ask(api, 100)
+    QC.onMessage(api, ON, 101, "ACQUEST", "1=1:202n,303d", "PARTY", "Fixtureb")
+    rows = QC.rows(api)
+    assert.are.same({ name = "Fixtureb", status = "done" }, rows[2].members[2])   -- their own answer wins
+    assert.are.same({ "Fixtureb" }, rows[1].share)
+  end)
+
+  it("uses the older quest-number function, and says nothing on a client without either", function()
+    local api = game()
+    api.IsUnitOnQuestByQuestID = function(id, unit) return (id == 202 and unit == "party1") and 1 or nil end
+    assert.is_true(QC.unitOnQuest(api, "party1", 202))
+    assert.is_false(QC.unitOnQuest(api, "party1", 303))
+    api.IsUnitOnQuestByQuestID = function() error("not here") end
+    assert.is_false(QC.unitOnQuest(api, "party1", 202))
+    api.IsUnitOnQuestByQuestID = nil
+    assert.is_nil(QC.unitOnQuest(api, "party1", 202))
+    assert.is_nil(QC.unitOnQuest(api, nil, 202))
+  end)
+
   it("splits long answers under the game's message limit", function()
     local items = {}
     for i = 1, 40 do items[#items + 1] = tostring(1000000 + i) .. "d" end
