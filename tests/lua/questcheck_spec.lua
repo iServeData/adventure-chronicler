@@ -97,6 +97,35 @@ describe("Quest check", function()
       "PARTY", "Fixtureb"))
   end)
 
+  it("matches WoW Forever's two-name senders to the group (0.4.3)", function()
+    -- Forever: UnitName gives the second name as its second value; messages come from "First Second".
+    local api = game()
+    local second = { Fixtureme = "Fixturehome", Fixturea = "Fixturevale", Fixtureb = "Fixturedoon" }
+    local plain = api.UnitName
+    api.UnitName = function(u) local n = plain(u); return n, n and second[n] end
+    assert.are.same({ "Fixturea Fixturevale", "Fixtureb Fixturedoon" }, QC.members(api))
+    assert.are.equal("answered", QC.onMessage(api, ON, 10, "ACQUEST", "1?4:101,202", "PARTY", "Fixturea Fixturevale"))
+    assert.are.same({ "ACQUEST", "1=4:101d,202l", "PARTY" }, api.sent[1])
+    assert.are.equal("ignored", QC.onMessage(api, ON, 20, "ACQUEST", "1?5:101", "PARTY", "Fixtureme Fixturehome"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 30, "ACQUEST", "1?6:101", "PARTY", "Fixturea Fixtureother"))
+    assert.is_true((QC.ask(api, 100)))
+    local no = QC.asked.no
+    assert.are.equal("stored", QC.onMessage(api, ON, 101, "ACQUEST", "1=" .. no .. ":202d", "PARTY",
+      "Fixtureb Fixturedoon"))
+    local rows = QC.rows(api)
+    assert.are.same({ name = "Fixtureb Fixturedoon", status = "done" }, rows[1].members[2])
+  end)
+
+  it("reports why the game refused to send an ask (0.4.3)", function()
+    local api = game()
+    api.C_ChatInfo.SendAddonMessage = function() return 11 end
+    local ok, why = QC.ask(api, 100)
+    assert.is_false(ok); assert.are.equal("lockdown", why)
+    assert.is_nil(QC.asked)
+    api.C_ChatInfo.SendAddonMessage = function() return 0 end
+    assert.is_true((QC.ask(api, 200)))
+  end)
+
   it("ignores strangers, yourself, other channels, bad numbers and floods", function()
     local api = game()
     assert.are.equal("ignored", QC.onMessage(api, ON, 1, "ACQUEST", "1?1:101", "PARTY", "Stranger"))

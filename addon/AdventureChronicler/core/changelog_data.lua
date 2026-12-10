@@ -4,6 +4,15 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.4.3", date = "2026-12-09", status = "prototype, unreleased",
+    title = "Party quests answers on WoW Forever",
+    changes = {
+      { kind = "Fixed", area = "Quests",
+        text = "Ask my party now gets answers on WoW Forever. Party members' asks and answers come from their full first and second name, which the add-on didn't match to your group before, so everyone showed No answer." },
+      { kind = "Improved", area = "Quests",
+        text = "If the game won't send your ask (too many messages, an instance or fight, or an account that can't send add-on messages), Ask my party says why instead of waiting for answers that can't come." },
+    },
+  },
   { version = "0.4.2", date = "2026-12-09", status = "prototype, unreleased",
     title = "Reward items in Quest check, smoother resizing",
     changes = {

@@ -142,6 +142,19 @@ end
 local function short(name) return (name or ""):match("^([^%-]+)") or name or "" end
 QC.short = short
 
+-- WoW Forever (0.4.3): characters have a first and a second name, add-on messages come from the full
+-- name ("First Second"), and UnitName gives the second name as its second value. On other clients that
+-- value is a realm and senders look like "Name-Realm". A unit's key is "Name Second" when it has one.
+local function unitKey(api, unit)
+  if not api.UnitName then return nil end
+  local name, second = api.UnitName(unit)
+  if type(name) ~= "string" or name == "" then return nil end
+  name = short(name)
+  if type(second) == "string" and second ~= "" then return name .. " " .. second end
+  return name
+end
+QC.unitKey = unitKey
+
 -- "RAID", "PARTY", "INSTANCE_CHAT" or nil when you're on your own.
 function QC.channel(api)
   local inst = api.LE_PARTY_CATEGORY_INSTANCE
@@ -153,32 +166,40 @@ function QC.channel(api)
   return nil
 end
 
--- Your group's other members, by short name, in roster order: { "Name", ... }.
-function QC.members(api)
-  local out = {}
+-- { [key] = unit token } and the keys in roster order, for the group's other members (party1.., raid1..).
+local function roster(api)
+  local units, order = {}, {}
   local raid = api.IsInRaid and api.IsInRaid()
   local n = api.GetNumGroupMembers and api.GetNumGroupMembers() or 0
-  local me = short(api.UnitName and api.UnitName("player"))
+  local me = unitKey(api, "player")
   for i = 1, math.min(n, 40) do
     local unit = raid and ("raid" .. i) or ("party" .. i)
-    local name = api.UnitName and api.UnitName(unit)
-    if type(name) == "string" and name ~= "" and name ~= me then out[#out + 1] = short(name) end
+    local key = unitKey(api, unit)
+    if key and key ~= me and not units[key] then units[key] = unit; order[#order + 1] = key end
   end
-  return out
+  return units, order
 end
 
--- { [short name] = unit token } for the group's other members (party1.., raid1..).
+-- Your group's other members, by key (full name on WoW Forever), in roster order: { "Name", ... }.
+function QC.members(api)
+  local _, order = roster(api)
+  return order
+end
+
+-- { [key] = unit token } for the group's other members.
 function QC.units(api)
-  local out = {}
-  local raid = api.IsInRaid and api.IsInRaid()
-  local n = api.GetNumGroupMembers and api.GetNumGroupMembers() or 0
-  local me = short(api.UnitName and api.UnitName("player"))
-  for i = 1, math.min(n, 40) do
-    local unit = raid and ("raid" .. i) or ("party" .. i)
-    local name = api.UnitName and api.UnitName(unit)
-    if type(name) == "string" and name ~= "" and name ~= me then out[short(name)] = unit end
+  return (roster(api))
+end
+
+-- The member key an add-on message's sender belongs to, or nil when they aren't in your group.
+-- "First Second" (WoW Forever), "Name-Realm" and "Name" all match.
+function QC.senderKey(api, sender)
+  if type(sender) ~= "string" or sender == "" then return nil end
+  local units = roster(api)
+  for _, k in ipairs({ sender, (sender:gsub("%-", " ", 1)), short(sender) }) do
+    if units[k] then return k end
   end
-  return out
+  return nil
 end
 
 -- Does the game say this group member has quest `id` in their log? true, false, or nil when this client
@@ -280,18 +301,20 @@ function QC.rewards(api, id, index)
   return items
 end
 
-local function inGroup(api, sender)
-  local s = short(sender)
-  for _, m in ipairs(QC.members(api)) do if m == s then return true end end
-  return false
-end
-
+-- Sends one message. Returns true, or false and the game's reason (0.4.3: the result was ignored before).
+QC.SEND_RESULT = { [1] = "invalid_prefix", [2] = "invalid_message", [3] = "throttle", [4] = "invalid_chat_type",
+                   [5] = "not_in_group", [9] = "general_error", [11] = "lockdown" }
 local function send(api, msg, channel)
   local f = (api.C_ChatInfo and api.C_ChatInfo.SendAddonMessage) or api.SendAddonMessage
-  if not f then return false end
-  local ok = pcall(f, QC.PREFIX, msg, channel)
-  return ok
+  if not f then return false, "unsupported" end
+  local res = { pcall(f, QC.PREFIX, msg, channel) }
+  if not res[1] then return false, "general_error" end
+  local code = res[#res]   -- the result is the last value (older wrappers put it second)
+  if #res > 1 and type(code) == "number" and code ~= 0 then return false, QC.SEND_RESULT[code] or "general_error" end
+  if code == false then return false, "general_error" end
+  return true
 end
+QC.send = send
 
 function QC.register(api)
   local f = (api.C_ChatInfo and api.C_ChatInfo.RegisterAddonMessagePrefix) or api.RegisterAddonMessagePrefix
@@ -336,9 +359,10 @@ function QC.ask(api, now)
   QC.asked = { no = QC.askNo, at = now, ids = {} }
   for _, id in ipairs(ids) do QC.asked.ids[#QC.asked.ids + 1] = tonumber(id) end
   QC.answers = {}
-  local sent = true
-  for _, msg in ipairs(pack("1?" .. QC.askNo .. ":", ids)) do sent = send(api, msg, channel) and sent end
-  if not sent then return false, "unsupported" end
+  for _, msg in ipairs(pack("1?" .. QC.askNo .. ":", ids)) do
+    local ok, why = send(api, msg, channel)
+    if not ok then QC.asked = nil; return false, why end
+  end
   return true
 end
 
@@ -360,14 +384,12 @@ end
 -- "answered", "asking", "ignored", "stored".
 function QC.onMessage(api, settings, now, prefix, msg, channel, sender, confirm)
   if prefix ~= QC.PREFIX or type(msg) ~= "string" or #msg > 255 then return "ignored" end
-  local me = short(api.UnitName and api.UnitName("player"))
-  if short(sender) == me then return "ignored" end
   if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return "ignored" end
-  if not inGroup(api, sender) then return "ignored" end
+  local who = QC.senderKey(api, sender)   -- nil for you (you're not in your own list) and for strangers
+  if not who then return "ignored" end
   local kind, no, rest = msg:match("^1([%?=])(%d%d?%d?):(.*)$")
   no = tonumber(no)
   if not kind or not no then return "ignored" end
-  local who = short(sender)
   if kind == "?" then
     if not settings.party_quest_answers then return "ignored" end
     local ids = parseIds(rest)
