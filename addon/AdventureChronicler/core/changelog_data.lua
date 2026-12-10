@@ -5,10 +5,12 @@ ns = ns or {}
 
 ns.CHANGELOG = {
   { version = "0.4.5", date = "2026-12-10", status = "prototype, unreleased",
-    title = "Recorder links fit the window",
+    title = "Recorder links fit the window, full text on hover",
     changes = {
       { kind = "Fixed", area = "Recorder",
         text = "While recording, Pause, Bookmark, Review, Quests and Settings no longer run past the window's edges: when they don't fit on one row, Pause and Bookmark get a row of their own." },
+      { kind = "New", area = "Recorder",
+        text = "A recent entry or session title too long for the window ends in \"...\"; hover it to see the whole text in a small popup." },
     },
   },
   { version = "0.4.4", date = "2026-12-09", status = "prototype, unreleased",

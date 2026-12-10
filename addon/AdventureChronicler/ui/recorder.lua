@@ -82,7 +82,12 @@ local function build()
   rename:SetScript("OnEnter", function(self)
     if not ns.Session.active(ns.App.db) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Click to rename this session")
+    if W.cutShort(titleText) then   -- 0.4.5: a long title shows in full here
+      GameTooltip:SetText(titleText:GetText() or "", W.CREAM[1], W.CREAM[2], W.CREAM[3], 1, true)
+      GameTooltip:AddLine("Click to rename this session", W.MUTED[1], W.MUTED[2], W.MUTED[3])
+    else
+      GameTooltip:SetText("Click to rename this session")
+    end
     GameTooltip:Show()
   end)
   rename:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -131,6 +136,7 @@ local function build()
     r.text:SetWidth(WIDTH - 86 - 18)
     r.text:SetJustifyH("LEFT")
     r.text:SetWordWrap(false)
+    r.hit = W.fullTextOnHover(f, r.text)
     rows[i] = r
   end
   emptyLabel = W.text(f, "body", 13, W.MUTED)

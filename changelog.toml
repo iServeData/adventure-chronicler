@@ -10,13 +10,18 @@
 [[release]]
 version = "0.4.5"
 date = "2026-12-10"
-title = "Recorder links fit the window"
+title = "Recorder links fit the window, full text on hover"
 status = "prototype"
 
 [[release.change]]
 area = "Recorder"
 kind = "fixed"
 text = "While recording, Pause, Bookmark, Review, Quests and Settings no longer run past the window's edges: when they don't fit on one row, Pause and Bookmark get a row of their own."
+
+[[release.change]]
+area = "Recorder"
+kind = "new"
+text = "A recent entry or session title too long for the window ends in \"...\"; hover it to see the whole text in a small popup."
 
 [[release]]
 version = "0.4.4"

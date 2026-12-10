@@ -242,6 +242,36 @@ function W.link(parent, text, onClick)
   return b
 end
 
+-- True when a one-line font string is showing less than its whole text (the game adds "...").
+function W.cutShort(fs)
+  if not (fs and fs.IsShown and fs:IsShown()) then return false end
+  if fs.IsTruncated then
+    local ok, cut = pcall(fs.IsTruncated, fs)
+    if ok and cut ~= nil then return cut == true end
+  end
+  local text, room = tonumber(fs:GetStringWidth()), tonumber(fs:GetWidth())
+  return text ~= nil and room ~= nil and room > 0 and text > room + 0.5
+end
+
+-- Hovering a one-line font string that's cut short shows its whole text in a small popup (0.4.5).
+-- Font strings can't take the mouse, so an invisible frame sits over it.
+function W.fullTextOnHover(parent, fs)
+  local hit = CreateFrame("Frame", nil, parent)
+  hit:SetAllPoints(fs)
+  hit:EnableMouse(true)
+  hit:SetScript("OnEnter", function(self)
+    if not W.cutShort(fs) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    GameTooltip:SetText(fs:GetText() or "", W.CREAM[1], W.CREAM[2], W.CREAM[3], 1, true)
+    GameTooltip:Show()
+    self.tipShown = true
+  end)
+  hit:SetScript("OnLeave", function(self)
+    if self.tipShown then GameTooltip:Hide(); self.tipShown = false end
+  end)
+  return hit
+end
+
 -- A small gold X used to delete a row.
 function W.deleteButton(parent)
   local b = iconButton(parent, 16, "icon_close")

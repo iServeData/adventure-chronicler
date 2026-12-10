@@ -2,9 +2,10 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
-## 0.4.5 · 2026-12-10 · Recorder links fit the window (prototype, unreleased)
+## 0.4.5 · 2026-12-10 · Recorder links fit the window, full text on hover (prototype, unreleased)
 
 - **Fixed** (Recorder): While recording, Pause, Bookmark, Review, Quests and Settings no longer run past the window's edges: when they don't fit on one row, Pause and Bookmark get a row of their own.
+- **New** (Recorder): A recent entry or session title too long for the window ends in "..."; hover it to see the whole text in a small popup.
 
 ## 0.4.4 · 2026-12-09 · Party quests by zone, with counts and Share (prototype, unreleased)
 

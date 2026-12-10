@@ -277,6 +277,28 @@ describe("addon load (stubbed)", function()
       local wide = R.linkLines(true, function() return 40 end, 270)
       assert.same({ { "pause", "sep1", "mark" }, { "review", "sep2", "quests", "sep3", "settings" } }, wide)
       assert.equal(1, #R.linkLines(false, function() return 40 end, 270))
+      -- 0.4.5: a recent line cut short shows its whole text on hover; one that fits shows nothing.
+      local W = ns.ui.widgets
+      local function fs(textW, roomW, cut)
+        local o = { _shown = true, IsShown = function(t) return t._shown end,
+                    GetText = function() return "Fixture text" end,
+                    GetStringWidth = function() return textW end, GetWidth = function() return roomW end }
+        if cut ~= nil then o.IsTruncated = function() return cut end end
+        return o
+      end
+      assert.is_true(W.cutShort(fs(300, 200))); assert.is_false(W.cutShort(fs(150, 200)))
+      assert.is_true(W.cutShort(fs(10, 200, true))); assert.is_false(W.cutShort(fs(300, 200, false)))
+      local long = fs(300, 200)
+      local tipText
+      _G.GameTooltip.SetText = function(_, t) tipText = t end
+      local hit = W.fullTextOnHover(_G.UIParent, long)
+      rawget(hit, "_OnEnter")(hit)
+      assert.equal("Fixture text", tipText)
+      tipText = nil
+      local short = fs(100, 200)
+      local hit2 = W.fullTextOnHover(_G.UIParent, short)
+      rawget(hit2, "_OnEnter")(hit2)
+      assert.is_nil(tipText)
       slash("set partyanswers off"); assert.is_false(settings.party_quest_answers)
       slash("set partyanswers on"); assert.is_true(settings.party_quest_answers)
 
