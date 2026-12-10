@@ -10,7 +10,6 @@ ns.ui.questcheck = U
 
 local f, input, results, askButton, askNote, scroll, body, empty
 local rows = {}
-local ROW_H = 46
 local COLOUR = { done = "8fd18f", in_log = "e0c070", not_done = "f0e6cf", no_addon = "a89880" }
 
 local function W() return ns.ui.widgets end
@@ -33,20 +32,89 @@ local function runSelf()
 end
 U.runSelf = runSelf
 
+local function P() return ns.ui.details end
+
+-- Hover popups like the review window's details panel (0.4.2): the quest title shows the game's quest
+-- tooltip, each reward item the game's item tooltip; shift-click links either in chat.
+local function hover(btn, show, target)
+  btn:SetScript("OnEnter", function(self) show(self) end)
+  btn:SetScript("OnLeave", function() if P() then P().hideTooltip() end end)
+  btn:SetScript("OnClick", function() if P() and P().shiftDown() then P().link(target) end end)
+end
+
+local itemsOf = {}   -- row -> its item buttons
+local function itemButton(r, j)
+  itemsOf[r] = itemsOf[r] or {}
+  if itemsOf[r][j] then return itemsOf[r][j] end
+  local b = CreateFrame("Button", nil, r)
+  b.text = W().text(b, "body", 12, W().CREAM)
+  b.text:SetPoint("LEFT", 0, 0)
+  b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
+  itemsOf[r][j] = b
+  return b
+end
+
 local function row(i)
   if rows[i] then return rows[i] end
   local r = CreateFrame("Frame", nil, body)
-  r:SetHeight(ROW_H - 4)
-  r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
   r:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-  r.title = W().text(r, "body", 13, W().GOLD)
-  r.title:SetPoint("TOPLEFT", 0, -2); r.title:SetPoint("RIGHT", 0, 0)
+  r.head = CreateFrame("Button", nil, r)
+  r.head:SetPoint("TOPLEFT", 0, -2); r.head:SetHeight(16)
+  r.title = W().text(r.head, "body", 13, W().GOLD)
+  r.title:SetPoint("LEFT", 0, 0)
   r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
+  r.rewardLabel = W().text(r, "body", 11, W().MUTED)
   r.who = W().text(r, "body", 12, W().CREAM)
-  r.who:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -3); r.who:SetPoint("RIGHT", 0, 0)
   r.who:SetJustifyH("LEFT")
   rows[i] = r
   return r
+end
+
+local function esc(s) return (tostring(s or ""):gsub("|", "||")) end
+
+local function itemText(it)
+  local q = it.item_id and ns.ui.review and ns.ui.review.qualityOf and ns.ui.review.qualityOf(it.item_id)
+  local hex = q and ns.options and ns.options.QUALITY_COLOUR[q] or "f2e6c9"
+  local name = it.name or ("item " .. tostring(it.item_id))
+  return "|cff" .. hex .. "[" .. esc(name) .. "]|r" .. ((it.count or 1) > 1 and (" x" .. it.count) or "")
+end
+
+-- Lays the reward items out left to right under the title, wrapping to a new line when full.
+-- Returns the height used.
+local function layoutRewards(r, rewards, top)
+  for _, b in pairs(itemsOf[r] or {}) do b:Hide() end
+  r.rewardLabel:Hide()
+  if not rewards or #rewards == 0 then return 0 end
+  local width = tonumber(body:GetWidth()) or 490
+  local choice = false
+  for _, it in ipairs(rewards) do if it.kind == "choice" then choice = true end end
+  r.rewardLabel:ClearAllPoints()
+  r.rewardLabel:SetPoint("TOPLEFT", 0, -top)
+  r.rewardLabel:SetText(choice and "Choose one:" or "Rewards:")
+  r.rewardLabel:Show()
+  local x = (tonumber(r.rewardLabel:GetStringWidth()) or 70) + 8
+  local y, LINE = 0, 16
+  for j, it in ipairs(rewards) do
+    if j > 1 and it.kind == "reward" and rewards[j - 1].kind == "choice" then
+      -- After the choices, the items every finisher gets.
+      local b = itemButton(r, j + 100)
+      b.text:SetText("|cffa89880and|r")
+      b:SetScript("OnEnter", nil); b:SetScript("OnLeave", nil); b:SetScript("OnClick", nil)
+      local w = (tonumber(b.text:GetStringWidth()) or 24) + 8
+      if x + w > width then x, y = 0, y + LINE end
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -(top + y)); b:SetSize(w, LINE); b:Show()
+      x = x + w
+    end
+    local b = itemButton(r, j)
+    b.text:SetText(itemText(it))
+    local w = (tonumber(b.text:GetStringWidth()) or 100) + 10
+    if x + w > width and x > 0 then x, y = 0, y + LINE end
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -(top + y)); b:SetSize(w, LINE)
+    hover(b, function(self) P().showItem(self, it) end, { item = it })
+    b:Show()
+    x = x + w
+  end
+  return y + LINE + 2
 end
 
 local function refresh()
@@ -54,20 +122,33 @@ local function refresh()
   local api = App().ctx.api
   local list, members = QC().rows(api)
   for _, r in ipairs(rows) do r:Hide() end
+  local y = 0
   for i, q in ipairs(list) do
     local r = row(i)
-    r.title:SetText(q.title .. "  |cffa89880" .. q.id .. "|r")
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+    r.title:SetText(esc(q.title) .. "  |cffa89880" .. q.id .. "|r")
+    r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4))
+    local quest = { quest_id = q.id, title = q.title }
+    hover(r.head, function(self) P().showQuest(self, quest) end, { quest = quest })
+    local top = 21
+    top = top + layoutRewards(r, q.rewards, top)
     local bits = {}
     for _, m in ipairs(q.members) do
       bits[#bits + 1] = "|cff" .. COLOUR[m.status] .. m.name .. ": " .. QC().LABEL[m.status] .. "|r"
     end
     local line = #bits > 0 and table.concat(bits, "   ") or "|cffa89880No one else in your group.|r"
     if #q.share > 0 then line = line .. "\n|cff8fd18fCould share with " .. table.concat(q.share, ", ") .. "|r" end
+    r.who:ClearAllPoints()
+    r.who:SetPoint("TOPLEFT", 0, -top); r.who:SetPoint("RIGHT", r, "RIGHT", 0, 0)
     r.who:SetText(line)
+    local h = top + math.max(16, tonumber(r.who:GetStringHeight()) or 16) + 10
+    r:SetHeight(h)
     r:Show()
+    y = y + h
   end
   empty:SetShown(#list == 0)
-  scroll.setContentHeight(#list * ROW_H)
+  scroll.setContentHeight(y)
   local channel = QC().channel(api)
   askButton:SetEnabled(channel ~= nil and #list > 0)
   if not channel then askNote:SetText("Join a party to ask.")
@@ -137,13 +218,22 @@ local function build()
   scroll:SetPoint("BOTTOM", note, "TOP", 0, 12)
   scroll:SetScript("OnSizeChanged", function(self, w)
     body:SetWidth(tonumber(w) or 490)
-    refresh()
+    refresh()   -- quest log and rewards are read once and kept, so this is only layout
   end)
   local grip = CreateFrame("Button", nil, f)
   grip:SetSize(16, 16)
   grip:SetPoint("BOTTOMRIGHT", -3, 3)
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetScript("OnMouseDown", function() f:StartSizing("BOTTOMRIGHT") end)
+  -- The window opens centred; sizing a centred window from its corner grows it both ways at once,
+  -- which looks like a jump. Pin its top-left where it is first, so only the corner moves.
+  grip:SetScript("OnMouseDown", function()
+    local left, top = f:GetLeft(), f:GetTop()
+    if left and top then
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+    f:StartSizing("BOTTOMRIGHT")
+  end)
   grip:SetScript("OnMouseUp", function() f:StopMovingOrSizing() end)
   local close = W().button(f, "Close", 80, function() f:Hide() end)
   close:SetPoint("BOTTOMRIGHT", -18, 14)
@@ -159,5 +249,22 @@ function U.open(query)
 end
 
 function U.results() return results and results:GetText() end
+
+-- For the load test: each shown row's title, reward texts and whether they have hover popups.
+function U.shown()
+  local out = {}
+  for _, r in ipairs(rows) do
+    if r:IsShown() ~= false and r.title:GetText() then
+      local items = {}
+      for j, b in pairs(itemsOf[r] or {}) do
+        if j < 100 and b:IsShown() ~= false and b.text:GetText() then
+          items[#items + 1] = { text = b.text:GetText(), hover = b:GetScript("OnEnter") ~= nil }
+        end
+      end
+      out[#out + 1] = { title = r.title:GetText(), hover = r.head:GetScript("OnEnter") ~= nil, items = items }
+    end
+  end
+  return out
+end
 
 return U

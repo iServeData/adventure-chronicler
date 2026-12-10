@@ -205,7 +205,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.1", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.4.2", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -218,6 +218,22 @@ describe("addon load (stubbed)", function()
       assert.truthy(printed[printedBefore + 1]:find("(101)", 1, true))
       slash("quests")
       assert.truthy(ns.ui.questcheck.results())
+      -- 0.4.2: a quest in the log shows its reward items, with hover popups on the title and each item.
+      _G.C_QuestLog = { GetNumQuestLogEntries = function() return 1 end,
+        GetInfo = function() return { questID = 202, title = "Fixture Wolves", level = 10, questLogIndex = 1 } end,
+        GetQuestObjectives = function() return {} end, IsQuestFlaggedCompleted = function() return false end,
+        GetSelectedQuest = function() return 0 end, SetSelectedQuest = function() end }
+      _G.GetNumQuestLogChoices = function() return 1 end
+      _G.GetQuestLogChoiceInfo = function() return "Fixture Mantle", 0, 1 end
+      _G.GetQuestLogItemLink = function() return "|Hitem:9001::|h[Fixture Mantle]|h" end
+      ns.questcheck.rewardCache = {}
+      ns.ui.questcheck.refresh()
+      local shown = ns.ui.questcheck.shown()
+      _G.C_QuestLog, _G.GetNumQuestLogChoices, _G.GetQuestLogChoiceInfo, _G.GetQuestLogItemLink = nil, nil, nil, nil
+      assert.equal(1, #shown)
+      assert.truthy(shown[1].title:find("Fixture Wolves", 1, true)); assert.is_true(shown[1].hover)
+      assert.equal(1, #shown[1].items)
+      assert.truthy(shown[1].items[1].text:find("[Fixture Mantle]", 1, true)); assert.is_true(shown[1].items[1].hover)
       -- The Recorder's links (0.4.1): Quests between Review and Settings, with and without a session.
       assert.same({ "review", "sep1", "quests", "sep2", "settings" }, ns.ui.recorder.linkRow(false))
       assert.same({ "pause", "sep1", "mark", "sep2", "review", "sep3", "quests", "sep4", "settings" },
@@ -228,7 +244,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.1", ns.ui.whatsnew.current().version)
+      assert.equal("0.4.2", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

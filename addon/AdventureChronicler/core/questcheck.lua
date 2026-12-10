@@ -37,6 +37,7 @@ QC.LABEL = { done = "Done", in_log = "Has it", not_done = "Not done", no_addon =
 
 function QC.reset()
   QC.answers, QC.allowed, QC.lastAsk, QC.asked, QC.askNo, QC.roster = {}, {}, {}, nil, 0, {}
+  QC.rewardCache = {}
 end
 
 -- ---------------------------------------------------------------- the game's functions
@@ -50,17 +51,18 @@ local function flagged(api, id)
 end
 QC.flagged = flagged
 
--- Your quest log as { [id] = title } and the ids in log order (ns.capture.quests.readLog).
+-- Your quest log as { [id] = title } and the ids in log order (ns.capture.quests.readLog), plus
+-- { [id] = quest log index }.
 local function myLog(api)
-  local log, order = {}, {}
+  local log, order, index = {}, {}, {}
   if ns.capture and ns.capture.quests and ns.capture.quests.readLog then
     local ok, out, ord = pcall(ns.capture.quests.readLog, api)
     if ok and type(out) == "table" then
-      for id, q in pairs(out) do log[id] = q.title or "" end
+      for id, q in pairs(out) do log[id] = q.title or ""; index[id] = q.index end
       order = ord or {}
     end
   end
-  return log, order
+  return log, order, index
 end
 QC.myLog = myLog
 
@@ -200,6 +202,84 @@ function QC.unitOnQuest(api, unit, id)
   return nil
 end
 
+-- ---------------------------------------------------------------- reward items (0.4.2)
+
+-- The reward items of a quest in your log, for the Quest check rows:
+-- { { item_id, name, count, kind = "choice" | "reward" } ... }. The game shows these for the selected
+-- quest log entry only, so this selects it, reads, and puts the player's own selection straight back
+-- (like the objective reading in capture/quests.lua). Read once per quest and kept in memory for the
+-- session; an item the game hasn't loaded yet is read again on a later refresh (up to REWARD_TRIES).
+QC.rewardCache = {}
+QC.REWARD_TRIES = 3
+QC.MAX_REWARDS = 10
+
+local function itemIdOf(link)
+  return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+end
+
+local function readRewards(api, id, index)
+  local link = api.GetQuestLogItemLink
+  local numChoices = api.GetNumQuestLogChoices
+  if not (link and numChoices) then return nil end
+  local C = api.C_QuestLog
+  local modern = C and C.SetSelectedQuest
+  if not modern and not (api.SelectQuestLogEntry and index) then return nil end
+  local prev
+  if modern then prev = C.GetSelectedQuest and C.GetSelectedQuest() or nil
+  else prev = api.GetQuestLogSelection and api.GetQuestLogSelection() or nil end
+  local items, whole = {}, true
+  local Q = ns.capture and ns.capture.quests
+  if Q then Q.busy = true end
+  local ok = pcall(function()
+    if modern then C.SetSelectedQuest(id) else api.SelectQuestLogEntry(index) end
+    local function read(kind, n, info)
+      for i = 1, math.min(tonumber(n) or 0, QC.MAX_REWARDS - #items) do
+        local okL, l = pcall(link, kind, i)
+        local iid = okL and itemIdOf(l) or nil
+        local name, count
+        if info then
+          local okI, nm, _, ct = pcall(info, i)
+          if okI then name, count = nm, ct end
+        end
+        if not iid then whole = false end
+        if iid or name then
+          items[#items + 1] = { item_id = iid, name = type(name) == "string" and name or nil,
+                                count = tonumber(count), kind = kind }
+        end
+      end
+    end
+    local okC, c = pcall(numChoices, id)
+    read("choice", okC and c or 0, api.GetQuestLogChoiceInfo)
+    if api.GetNumQuestLogRewards then
+      local okR, r = pcall(api.GetNumQuestLogRewards, id)
+      read("reward", okR and r or 0, api.GetQuestLogRewardInfo)
+    end
+  end)
+  if modern then
+    if prev and prev ~= 0 and prev ~= id then pcall(C.SetSelectedQuest, prev) end
+  elseif prev then pcall(api.SelectQuestLogEntry, prev) end
+  if Q then Q.busy = false end
+  if not ok then return nil end
+  return items, whole
+end
+
+function QC.rewards(api, id, index)
+  local c = QC.rewardCache[id]
+  if c and (c.whole or c.tries >= QC.REWARD_TRIES) then return c.items end
+  local items, whole = readRewards(api, id, index)
+  if not items then
+    QC.rewardCache[id] = { items = {}, whole = true, tries = 0 }   -- this client can't say
+    return {}
+  end
+  QC.rewardCache[id] = { items = items, whole = whole, tries = (c and c.tries or 0) + 1 }
+  if not whole and api.C_Item and api.C_Item.RequestLoadItemDataByID then
+    for _, it in ipairs(items) do
+      if it.item_id then pcall(api.C_Item.RequestLoadItemDataByID, it.item_id) end
+    end
+  end
+  return items
+end
+
 local function inGroup(api, sender)
   local s = short(sender)
   for _, m in ipairs(QC.members(api)) do if m == s then return true end end
@@ -334,13 +414,14 @@ end
 -- The rows the Party quests window shows: one per quest in your log, with every group member's answer.
 -- { { id, title, you = status, members = { { name, status } ... }, share = { names not done } } }
 function QC.rows(api)
-  local log, order = myLog(api)
+  local log, order, index = myLog(api)
   local members = QC.members(api)
   table.sort(members, function(a, b) return a:lower() < b:lower() end)
   local units = QC.units(api)
   local out = {}
   for _, id in ipairs(order) do
-    local row = { id = id, title = log[id] ~= "" and log[id] or ("Quest " .. id), members = {}, share = {} }
+    local row = { id = id, title = log[id] ~= "" and log[id] or ("Quest " .. id), members = {}, share = {},
+                  rewards = QC.rewards(api, id, index[id]) }
     for _, m in ipairs(members) do
       local st = QC.answers[m] and QC.answers[m][id] or (QC.answers[m] and "not_answered") or "no_addon"
       if st == "not_answered" then st = "no_addon" end

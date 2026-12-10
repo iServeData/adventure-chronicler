@@ -132,7 +132,7 @@ describe("Quest check", function()
     assert.is_nil(QC.asked)
   end)
 
-  it("shows Has it from the game for members without the add-on (0.4.1)", function()
+  it("shows Has it from the game for members without the add-on (0.4.2)", function()
     local api = game()
     api.C_QuestLog.IsUnitOnQuest = function(unit, id) return unit == "party2" and id == 303 end
     local rows = QC.rows(api)
@@ -156,6 +156,54 @@ describe("Quest check", function()
     api.IsUnitOnQuestByQuestID = nil
     assert.is_nil(QC.unitOnQuest(api, "party1", 202))
     assert.is_nil(QC.unitOnQuest(api, nil, 202))
+  end)
+
+  it("reads each quest's reward items once, and puts your quest log selection back (0.4.2)", function()
+    local api = game()
+    local selected, sets = 303, 0
+    api.C_QuestLog.GetSelectedQuest = function() return selected end
+    api.C_QuestLog.SetSelectedQuest = function(id) selected = id; sets = sets + 1 end
+    local REW = { [202] = { choice = { { 9001, "Fixture Mantle" }, { 9002, "Fixture Band" } },
+                            reward = { { 9003, "Fixture Potion", 5 } } } }
+    api.GetNumQuestLogChoices = function() return #((REW[selected] or {}).choice or {}) end
+    api.GetNumQuestLogRewards = function() return #((REW[selected] or {}).reward or {}) end
+    api.GetQuestLogChoiceInfo = function(i) local c = REW[selected].choice[i]; return c[2], 0, 1 end
+    api.GetQuestLogRewardInfo = function(i) local c = REW[selected].reward[i]; return c[2], 0, c[3] end
+    api.GetQuestLogItemLink = function(kind, i)
+      local c = REW[selected] and REW[selected][kind] and REW[selected][kind][i]
+      return c and ("|cffffffff|Hitem:" .. c[1] .. "::::|h[" .. c[2] .. "]|h|r") or nil
+    end
+    local rows = QC.rows(api)
+    assert.are.same({ { item_id = 9001, name = "Fixture Mantle", count = 1, kind = "choice" },
+                      { item_id = 9002, name = "Fixture Band", count = 1, kind = "choice" },
+                      { item_id = 9003, name = "Fixture Potion", count = 5, kind = "reward" } }, rows[1].rewards)
+    assert.are.same({}, rows[2].rewards)
+    assert.are.equal(303, selected)                        -- the player's selection is back
+    local before = sets
+    QC.rows(api); QC.rows(api)
+    assert.are.equal(before, sets)                         -- kept in memory, not read again
+  end)
+
+  it("reads again later when the game hasn't loaded an item, and copes with older clients", function()
+    local api = game()
+    local loaded, reads, sel = false, 0, 1
+    api.GetQuestLogSelection = function() return sel end
+    api.SelectQuestLogEntry = function(i) sel = i end
+    api.GetNumQuestLogChoices = function() reads = reads + 1; return 1 end
+    api.GetQuestLogChoiceInfo = function() return "Fixture Cloak", 0, 1 end
+    api.GetQuestLogItemLink = function() return loaded and "|Hitem:9004::|h[Fixture Cloak]|h" or nil end
+    local asked = {}
+    api.C_Item = { RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end }
+    local r = QC.rewards(api, 202, 2)
+    assert.are.same({ { name = "Fixture Cloak", count = 1, kind = "choice" } }, r)
+    assert.are.equal(1, sel)
+    loaded = true
+    r = QC.rewards(api, 202, 2)
+    assert.are.equal(9004, r[1].item_id)
+    QC.rewards(api, 202, 2)
+    assert.are.equal(2, reads)
+    api.GetQuestLogItemLink = nil
+    assert.are.same({}, QC.rewards(api, 999, 3))           -- no reward functions: nothing, no error
   end)
 
   it("splits long answers under the game's message limit", function()

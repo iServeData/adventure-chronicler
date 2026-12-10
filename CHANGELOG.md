@@ -2,6 +2,11 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.2 · 2026-12-09 · Reward items in Quest check, smoother resizing (prototype, unreleased)
+
+- **New** (Quests): Each quest in Party quests lists its reward items. Hover an item for the game's item details, or the quest name for the quest, like in the Review window; shift-click either to link it in chat.
+- **Fixed** (Quests): Resizing the Quest check window from its corner no longer makes it jump; only the corner you drag moves.
+
 ## 0.4.1 · 2026-12-09 · Quests link, Has it without the add-on, and a roomier Quest check (prototype, unreleased)
 
 - **New** (Recorder): A Quests link in the Recorder window, beside Review and Settings, opens the Quest check window, so you don't need to remember /ac quests.

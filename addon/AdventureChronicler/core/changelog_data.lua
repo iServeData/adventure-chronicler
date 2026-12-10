@@ -4,6 +4,15 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.4.2", date = "2026-12-09", status = "prototype, unreleased",
+    title = "Reward items in Quest check, smoother resizing",
+    changes = {
+      { kind = "New", area = "Quests",
+        text = "Each quest in Party quests lists its reward items. Hover an item for the game's item details, or the quest name for the quest, like in the Review window; shift-click either to link it in chat." },
+      { kind = "Fixed", area = "Quests",
+        text = "Resizing the Quest check window from its corner no longer makes it jump; only the corner you drag moves." },
+    },
+  },
   { version = "0.4.1", date = "2026-12-09", status = "prototype, unreleased",
     title = "Quests link, Has it without the add-on, and a roomier Quest check",
     changes = {
