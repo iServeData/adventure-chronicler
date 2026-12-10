@@ -2,10 +2,11 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
-## 0.4.6 · 2026-12-10 · Reward items easier to read, Options rows fit (prototype, unreleased)
+## 0.4.6 · 2026-12-10 · Parchment follows Quest Text Contrast (prototype, unreleased)
 
 - **Fixed** (Quests): Reward items in the quest popup sit on a dark plate, like the game's own quest rewards, so their names are easy to read on the parchment.
 - **Fixed** (Settings): In Options, a setting whose name or explanation takes two lines no longer runs into the one below it.
+- **New** (Windows): The parchment in What's new, the session titles, Export and the text boxes follows your Quest Text Contrast setting (Options, Accessibility), like the quest popup: Brown, White and Grey parchment with darker ink, or a dark page with pale text on Black. Default looks as before, and changing the setting repaints open windows.
 
 ## 0.4.5 · 2026-12-10 · Quest popups like the map, Recorder fits (prototype, unreleased)
 

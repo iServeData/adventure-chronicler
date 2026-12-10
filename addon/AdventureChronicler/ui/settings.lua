@@ -287,7 +287,7 @@ local function build()
   end
   searchBox, searchInput = W().input(f, 26)
   searchBox:SetPoint("TOPRIGHT", -20, -50); searchBox:SetWidth(200)
-  local placeholder = W().text(searchBox, "body", 12, W().INK)
+  local placeholder = W().ink(W().text(searchBox, "body", 12, W().INK))
   placeholder:SetPoint("LEFT", 10, 0); placeholder:SetText("Search options"); placeholder:SetAlpha(0.6)
   searchInput:SetScript("OnTextChanged", function(self)
     T.search = self:GetText() or ""

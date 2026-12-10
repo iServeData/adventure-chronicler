@@ -151,7 +151,7 @@ local function build()
   titleInput:SetPoint("LEFT", 8, 0)
   titleInput:SetPoint("RIGHT", -8, 0)
   titleInput:SetFontObject(ChatFontNormal)
-  titleInput:SetTextColor(W().INK[1], W().INK[2], W().INK[3])
+  W().ink(titleInput, "title")
   titleInput:SetMaxLetters(ns.limits.max_title_chars)
   local function endRename() titleBox:Hide(); header:Show(); renameLink:Show() end
   titleInput:SetScript("OnEnterPressed", function(self)

@@ -5,12 +5,14 @@ ns = ns or {}
 
 ns.CHANGELOG = {
   { version = "0.4.6", date = "2026-12-10", status = "prototype, unreleased",
-    title = "Reward items easier to read, Options rows fit",
+    title = "Parchment follows Quest Text Contrast",
     changes = {
       { kind = "Fixed", area = "Quests",
         text = "Reward items in the quest popup sit on a dark plate, like the game's own quest rewards, so their names are easy to read on the parchment." },
       { kind = "Fixed", area = "Settings",
         text = "In Options, a setting whose name or explanation takes two lines no longer runs into the one below it." },
+      { kind = "New", area = "Windows",
+        text = "The parchment in What's new, the session titles, Export and the text boxes follows your Quest Text Contrast setting (Options, Accessibility), like the quest popup: Brown, White and Grey parchment with darker ink, or a dark page with pale text on Black. Default looks as before, and changing the setting repaints open windows." },
     },
   },
   { version = "0.4.5", date = "2026-12-10", status = "prototype, unreleased",

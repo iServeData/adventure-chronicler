@@ -48,7 +48,7 @@ local function build()
   local scroll
   scroll, reportEdit = W.multiline(paper)
   scroll:SetPoint("TOPLEFT", 6, -6); scroll:SetPoint("BOTTOMRIGHT", -26, 6)
-  reportEdit:SetTextColor(W.INK[1], W.INK[2], W.INK[3])
+  W.ink(reportEdit)
   reportEdit:SetScript("OnTextChanged", function(self, user)
     if user then self:SetText(reportText); self:HighlightText() end
   end)

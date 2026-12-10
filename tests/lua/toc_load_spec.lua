@@ -270,6 +270,19 @@ describe("addon load (stubbed)", function()
         local plate = QP.plate({ light = light })
         assert.is_true(plate[1] + plate[2] + plate[3] < 0.6); assert.is_true(plate[4] >= 0.85)
       end
+      -- 0.4.6: every parchment area follows the same setting: Default keeps today's ink, Brown to Grey
+      -- deepen it, Black turns it pale with a gold title.
+      local Wd = ns.ui.widgets
+      assert.equal("default", Wd.paperInkSet({ mode = 0, light = false }))
+      assert.equal("tinted", Wd.paperInkSet({ mode = 1, light = false }))
+      assert.equal("tinted", Wd.paperInkSet({ mode = 3, light = false }))
+      assert.equal("black", Wd.paperInkSet({ mode = 4, light = true }))
+      assert.same(Wd.INK, Wd.paperInk("text", { mode = 0 }))
+      assert.is_true(Wd.paperInk("title", { mode = 4, light = true })[1] > 0.9)
+      assert.is_true(#Wd.papers > 0 and #Wd.inks > 0)
+      assert.equal(4, Wd.repaintPaper and (function()
+        _G.C_CVar = { GetCVar = function() return "4" end }
+        local l = Wd.repaintPaper(); _G.C_CVar = nil; return l.mode end)())
       _G.GetQuestLogQuestText, _G.GetQuestLogRewardXP, _G.GetQuestLogRewardMoney = nil, nil, nil
       _G.C_QuestLog, _G.GetNumQuestLogChoices, _G.GetQuestLogChoiceInfo, _G.GetQuestLogItemLink = nil, nil, nil, nil
       -- 0.4.4: quests under their quest log zone heading, with counts; Share only in a group, for a quest

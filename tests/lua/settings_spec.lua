@@ -222,5 +222,8 @@ describe("what's new", function()
       { kind = "New", area = "Review", text = "A synthetic change." } } }
     -- 0.3.8: dark labels for parchment, "NEW · Review".
     assert.equal("|cff1d5e20NEW|r |cff38240f· Review|r\nA synthetic change.", ns.ui.whatsnew.page(sample))
+    -- 0.4.6: brighter labels on the Black setting, deeper ones on Brown, White and Grey.
+    assert.equal("|cff5fd35fNEW|r |cfff0e6cf· Review|r\nA synthetic change.", ns.ui.whatsnew.page(sample, "black"))
+    assert.equal("|cff0d420dNEW|r |cff140c04· Review|r\nA synthetic change.", ns.ui.whatsnew.page(sample, "tinted"))
   end)
 end)

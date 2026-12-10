@@ -76,6 +76,101 @@ function W.divider(parent, y, inset)
   return l
 end
 
+-- ---------------------------------------------------------- parchment and Quest Text Contrast
+-- Every parchment area follows the game's Quest Text Contrast setting (Options, Accessibility), like the
+-- quest popup (0.4.6). Default keeps the add-on's parchment; Brown, White and Grey use that colour with
+-- dark ink; Black is a dark panel with pale text and a gold title. Clients without the setting stay on
+-- Default. Changing the setting repaints the open windows.
+W.PAPER_INK = {
+  default = { text = W.INK, title = W.INK, mark = W.INK },
+  tinted = { text = { 0.08, 0.05, 0.02 }, title = { 0, 0, 0 }, mark = { 0.08, 0.05, 0.02 } },
+  black = { text = { 0.94, 0.90, 0.81 }, title = { 1, 0.82, 0 }, mark = { 0.94, 0.90, 0.81 } },
+}
+W.papers, W.inks, W.paperListeners = {}, {}, {}
+
+-- The current look: { mode = 0..4, light = true on Black, bg = { r, g, b } }.
+function W.paperLook()
+  local qp = ns.ui and ns.ui.questpopup
+  local app = ns.App
+  if qp and qp.look then
+    local ok, l = pcall(qp.look, app and app.ctx and app.ctx.api or nil)
+    if ok and type(l) == "table" then return l end
+  end
+  return { mode = 0, light = false }
+end
+
+-- Which ink set a look uses: "default", "tinted" or "black".
+function W.paperInkSet(look)
+  look = look or W.paperLook()
+  if look.light then return "black" end
+  if (tonumber(look.mode) or 0) == 0 then return "default" end
+  return "tinted"
+end
+
+-- The colour for a role ("text", "title" or "mark") on the current parchment.
+function W.paperInk(role, look)
+  local set = W.PAPER_INK[W.paperInkSet(look)]
+  return set[role] or set.text
+end
+
+local function paintPaper(p, look)
+  if (tonumber(look.mode) or 0) == 0 and not look.light then
+    p.bg:SetTexture(W.media("parchment"))
+    if p.bg.SetVertexColor then p.bg:SetVertexColor(1, 1, 1, 1) end
+    p.grain:Hide()
+  else
+    local c = look.bg or { 0.87, 0.78, 0.60 }
+    p.bg:SetColorTexture(c[1], c[2], c[3], 1)
+    p.grain:SetAlpha(look.light and 0.06 or 0.16)
+    p.grain:Show()
+  end
+end
+
+local function paintInk(i, look)
+  local c = W.paperInk(i.role, look)
+  local o = i.obj
+  if i.kind == "texture" then
+    if i.solid then o:SetColorTexture(c[1], c[2], c[3], i.alpha or 1)
+    else o:SetVertexColor(c[1], c[2], c[3], i.alpha or 1) end
+  else
+    o:SetTextColor(c[1], c[2], c[3])
+  end
+end
+
+-- Repaints every parchment area and its text, then tells the windows (What's new redraws its labels).
+function W.repaintPaper()
+  local look = W.paperLook()
+  for _, p in ipairs(W.papers) do paintPaper(p, look) end
+  for _, i in ipairs(W.inks) do paintInk(i, look) end
+  for _, fn in ipairs(W.paperListeners) do pcall(fn, look) end
+  return look
+end
+
+-- Text (a font string or edit box) or a texture drawn on parchment, kept readable on every setting.
+-- opts.texture marks a texture; opts.solid a colour texture; opts.alpha its alpha.
+function W.ink(obj, role, opts)
+  opts = opts or {}
+  local i = { obj = obj, role = role or "text", kind = opts.texture and "texture" or "text",
+              solid = opts.solid, alpha = opts.alpha }
+  W.inks[#W.inks + 1] = i
+  paintInk(i, W.paperLook())
+  return obj
+end
+
+function W.onPaperChange(fn) W.paperListeners[#W.paperListeners + 1] = fn end
+
+local watcher
+local function watch()
+  if watcher or not CreateFrame then return end
+  watcher = CreateFrame("Frame")
+  if watcher.RegisterEvent then pcall(watcher.RegisterEvent, watcher, "CVAR_UPDATE") end
+  if watcher.SetScript then
+    watcher:SetScript("OnEvent", function(_, _, name)
+      if name == nil or tostring(name):lower() == "questtextcontrast" then W.repaintPaper() end
+    end)
+  end
+end
+
 -- A parchment strip with a thin gold edge.
 function W.parchment(parent)
   local p = CreateFrame("Frame", nil, parent)
@@ -84,6 +179,16 @@ function W.parchment(parent)
   local bg = p:CreateTexture(nil, "BORDER")
   bg:SetAllPoints()
   bg:SetTexture(W.media("parchment"))
+  -- A faint parchment grain over the plain colours, so they still read as paper.
+  local grain = p:CreateTexture(nil, "BORDER", nil, 1)
+  grain:SetAllPoints()
+  grain:SetTexture(W.media("parchment"))
+  if grain.SetDesaturated then grain:SetDesaturated(true) end
+  grain:Hide()
+  p.bg, p.grain = bg, grain
+  W.papers[#W.papers + 1] = p
+  paintPaper(p, W.paperLook())
+  watch()
   return p
 end
 
@@ -365,7 +470,7 @@ function W.readonly(parent, height)
   e:SetPoint("LEFT", 8, 0)
   e:SetPoint("RIGHT", -8, 0)
   e:SetFontObject(ChatFontNormal)
-  e:SetTextColor(W.INK[1], W.INK[2], W.INK[3])
+  W.ink(e)
   box.value = ""
   e:SetScript("OnTextChanged", function(self, user) if user then self:SetText(box.value); self:HighlightText() end end)
   e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
@@ -385,7 +490,7 @@ function W.input(parent, height)
   e:SetPoint("LEFT", 8, 0)
   e:SetPoint("RIGHT", -8, 0)
   e:SetFontObject(ChatFontNormal)
-  e:SetTextColor(W.INK[1], W.INK[2], W.INK[3])
+  W.ink(e)
   e:SetScript("OnEscapePressed", e.ClearFocus)
   box.edit = e
   return box, e
