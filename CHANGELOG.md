@@ -2,6 +2,11 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.8 · 2026-12-10 · Quest popups in Review, and moving kept popups (prototype, unreleased)
+
+- **Improved** (Review): Hovering a quest in the details panel shows the same parchment quest popup as Quest check. A quest still in your log shows the game's details; one you've turned in or dropped shows what the session recorded: its text, objectives, the rewards offered and the XP and money you got.
+- **New** (Quests): A kept quest popup can be dragged anywhere on screen. It closes with the window its quest is in, and opens beside the quest again next time.
+
 ## 0.4.7 · 2026-12-10 · The game's own parchment (prototype, unreleased)
 
 - **Improved** (Windows): What's new, the session titles, Export and the text boxes use the game's own parchment and ink for your Quest Text Contrast setting, so they match the quest log and the quest popup. Where the game has no parchment art, the add-on's own stays.

@@ -336,6 +336,37 @@ local function textOf(api, id, index)
   return c
 end
 
+-- Where a quest sits in your quest log now, or nil when it isn't there (0.4.8). The popup only reads
+-- the game's quest text and rewards for quests in the log, so it never shows another quest's text.
+function QC.logIndex(api, id)
+  id = tonumber(id)
+  if not id then return nil end
+  local C = api.C_QuestLog
+  if C and C.GetLogIndexForQuestID then
+    local ok, i = pcall(C.GetLogIndexForQuestID, id)
+    if ok and type(i) == "number" and i > 0 then return i end
+  end
+  if C and C.GetNumQuestLogEntries and C.GetInfo then
+    local ok, n = pcall(C.GetNumQuestLogEntries)
+    if ok and type(n) == "number" then
+      for i = 1, math.min(n, 200) do
+        local okInfo, info = pcall(C.GetInfo, i)
+        if okInfo and type(info) == "table" and not info.isHeader and info.questID == id then
+          return info.questLogIndex or i
+        end
+      end
+      return nil
+    end
+  end
+  if api.GetNumQuestLogEntries and api.GetQuestLogTitle then
+    for i = 1, math.min(api.GetNumQuestLogEntries() or 0, 200) do
+      local _, _, _, isHeader, _, _, _, qid = api.GetQuestLogTitle(i)
+      if not isHeader and qid == id then return i end
+    end
+  end
+  return nil
+end
+
 function QC.details(api, id, index, title)
   if not id then return nil end
   local t = textOf(api, id, index)

@@ -4,6 +4,15 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.4.8", date = "2026-12-10", status = "prototype, unreleased",
+    title = "Quest popups in Review, and moving kept popups",
+    changes = {
+      { kind = "Improved", area = "Review",
+        text = "Hovering a quest in the details panel shows the same parchment quest popup as Quest check. A quest still in your log shows the game's details; one you've turned in or dropped shows what the session recorded: its text, objectives, the rewards offered and the XP and money you got." },
+      { kind = "New", area = "Quests",
+        text = "A kept quest popup can be dragged anywhere on screen. It closes with the window its quest is in, and opens beside the quest again next time." },
+    },
+  },
   { version = "0.4.7", date = "2026-12-10", status = "prototype, unreleased",
     title = "The game's own parchment",
     changes = {

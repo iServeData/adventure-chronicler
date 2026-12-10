@@ -205,7 +205,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.7", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.4.8", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -259,6 +259,26 @@ describe("addon load (stubbed)", function()
       QP.show(shown[1].head, q); QP.tick(5); assert.is_false(QP.isPinned())   -- 0: only a click keeps it
       QP.close()
       settings.popup_hold_seconds = 1
+      -- 0.4.8: the review panel's quest rows use the same popup. A quest in the log reads the game's
+      -- details; one that isn't shows what was recorded, and never reads the log's selected quest.
+      assert.equal(1, ns.questcheck.logIndex(_G, 202)); assert.is_nil(ns.questcheck.logIndex(_G, 303))
+      local Pd = ns.ui.details
+      assert.equal(1, Pd.popupQuest({ quest_id = 202, title = "Fixture Wolves" }).index)
+      local gone = Pd.popupQuest({ quest_id = 303, title = "Fixture Gone", level = 12 })
+      assert.is_nil(gone.index); assert.is_true(gone.data.recorded); assert.equal("Fixture Gone", gone.data.title)
+      local goneLines = table.concat(QP.show(shown[1].head, gone), "\n")
+      assert.truthy(goneLines:find("Fixture Gone", 1, true)); assert.truthy(goneLines:find("Level 12", 1, true))
+      assert.falsy(goneLines:find("Fixture description text.", 1, true))
+      QP.close()
+      -- A kept popup can be dragged; one that isn't kept stays put.
+      local moved = 0
+      QP.show(shown[1].head, q)
+      local pf = QP.frame()
+      pf.StartMoving = function() moved = moved + 1 end
+      pf._OnDragStart(pf); assert.equal(0, moved)
+      QP.click(shown[1].head, q); assert.is_true(QP.isPinned())
+      pf._OnDragStart(pf); assert.equal(1, moved)
+      QP.close()
       -- The parchment follows Quest Text Contrast: the game's helper where it has one, else the setting.
       assert.is_true(QP.look({ C_CVar = { GetCVar = function() return "4" end } }).light)
       assert.is_false(QP.look({ C_CVar = { GetCVar = function() return "1" end } }).light)
@@ -369,7 +389,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.7", ns.ui.whatsnew.current().version)
+      assert.equal("0.4.8", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

@@ -159,3 +159,29 @@ describe("what Shift-click links", function()
     assert.equal("[Example Errand]", D.plainLink("Example Errand"))
   end)
 end)
+
+-- 0.4.8: the quest popup for a quest that isn't in the log shows only what the session recorded.
+describe("quest popup from what was recorded", function()
+  it("gathers the text, latest progress, offered rewards and turn-in for one quest", function()
+    local D = H.load().details
+    local s = { observations = {
+      { type = "quest.accepted", data = { quest_id = 77, title = "Fixture Boots", level = 44,
+        summary = "Bring 2 Fixture Pants.", description = "Fixture description.",
+        objectives = { { index = 1, text = "Fixture Pants: 0/2", finished = false } } } },
+      { type = "quest.accepted", data = { quest_id = 78, title = "Fixture Other" } },
+      { type = "quest.progress", data = { quest_id = 77, index = 1, text = "Fixture Pants: 2/2", finished = true } },
+      { type = "quest.rewards_offered", data = { quest_id = 77, title = "Fixture Boots",
+        choices = {}, guaranteed = { { item_id = 9001, name = "Fixture Pattern", count = 1 } } } },
+      { type = "quest.turned_in", data = { quest_id = 77, title = "Fixture Boots", xp = 2987, money_copper = 0 } },
+    } }
+    local d = D.questRecord(s, 77)
+    assert.equal("Fixture Boots", d.title); assert.equal(44, d.level); assert.is_true(d.recorded)
+    assert.equal("Bring 2 Fixture Pants.", d.summary); assert.equal("Fixture description.", d.description)
+    assert.equal(1, #d.objectives); assert.equal("Fixture Pants: 2/2", d.objectives[1].text)
+    assert.is_true(d.objectives[1].finished)
+    assert.equal(0, #d.choices); assert.equal("Fixture Pattern", d.always[1].name)
+    assert.equal(2987, d.xp); assert.equal(0, d.money); assert.is_true(d.turned_in)
+    assert.is_nil(D.questRecord(s, 79))
+    assert.is_nil(D.questRecord(nil, 77))
+  end)
+end)

@@ -277,4 +277,53 @@ function Dt.lines(o)
   return out
 end
 
+-- What the quest popup shows for a quest that isn't in your log now (0.4.8): only what this session
+-- recorded about it. The text, objectives and level from when you accepted it, the latest progress,
+-- the rewards the game offered and the XP and money from the turn-in. Nil when nothing was recorded.
+function Dt.questRecord(s, qid)
+  qid = tonumber(qid)
+  if not (s and qid and s.observations) then return nil end
+  local d = { id = qid, objectives = {}, choices = {}, always = {}, xp = 0, money = 0, recorded = true }
+  local found, progress = false, {}
+  for _, o in ipairs(s.observations) do
+    local od = o.data or {}
+    if type(o.type) == "string" and o.type:find("^quest%.") and tonumber(od.quest_id) == qid then
+      found = true
+      d.title = d.title or od.title
+      if o.type == "quest.accepted" then
+        d.level = od.level or d.level
+        d.summary = od.summary or d.summary
+        d.description = od.description or d.description
+        d.objectives = {}
+        for _, ob in ipairs(od.objectives or {}) do
+          d.objectives[#d.objectives + 1] = { text = ob.text, finished = ob.finished == true }
+        end
+      elseif o.type == "quest.progress" and od.index then
+        progress[od.index] = { text = od.text, finished = od.finished == true }
+      elseif o.type == "quest.rewards_offered" then
+        d.choices, d.always = {}, {}
+        for _, it in ipairs(od.choices or {}) do d.choices[#d.choices + 1] = it end
+        for _, it in ipairs(od.guaranteed or {}) do d.always[#d.always + 1] = it end
+      elseif o.type == "quest.turned_in" then
+        d.xp = tonumber(od.xp) or 0
+        d.money = tonumber(od.money_copper) or 0
+        d.turned_in = true
+      end
+    end
+  end
+  if not found then return nil end
+  for i, ob in pairs(progress) do
+    if d.objectives[i] then
+      d.objectives[i].text = ob.text or d.objectives[i].text
+      d.objectives[i].finished = ob.finished
+    else
+      d.objectives[i] = ob
+    end
+  end
+  local list = {}
+  for i = 1, 20 do if d.objectives[i] then list[#list + 1] = d.objectives[i] end end
+  d.objectives = list
+  return d
+end
+
 return Dt

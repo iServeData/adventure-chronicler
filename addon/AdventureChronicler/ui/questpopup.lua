@@ -173,6 +173,14 @@ local function build()
   f:SetToplevel(true)
   f:SetClampedToScreen(true)
   f:EnableMouse(true)
+  -- 0.4.8: a kept popup can be dragged anywhere; it goes back beside the quest next time it opens.
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function(self) if U.state.pinned then self:StartMoving() end end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    if self.SetUserPlaced then self:SetUserPlaced(false) end
+  end)
   f:Hide()
   f.bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
   f.bg:SetAllPoints()
@@ -197,6 +205,7 @@ local function build()
   if _G.UISpecialFrames then table.insert(_G.UISpecialFrames, "AdventureChroniclerQuestPopup") end
   f:SetScript("OnUpdate", function(_, dt) U.tick(dt) end)
   f:SetScript("OnHide", function()
+    if f.StopMovingOrSizing then f:StopMovingOrSizing() end
     U.state.pinned, U.state.anchor, U.state.data = false, nil, nil
     P().hideTooltip()
   end)
@@ -267,6 +276,9 @@ function U.fill(d, look)
     end
   end
   if d.description then put("Description", "head"); put(esc(d.description)) end
+  if d.recorded and not d.summary and not d.description and #(d.objectives or {}) == 0 and d.level then
+    put("Level " .. tostring(d.level))
+  end
   local start = 1
   if #d.choices > 0 or #d.always > 0 or d.xp > 0 or d.money > 0 then
     put("Rewards", "head")
@@ -292,8 +304,10 @@ function U.fill(d, look)
   hint:ClearAllPoints(); hint:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y + 2))
   local m = look.light and { 0.66, 0.60, 0.50 } or { 0.36, 0.28, 0.18 }
   hint:SetTextColor(m[1], m[2], m[3])
-  hint:SetText(U.state.pinned and "Escape, X or a click elsewhere closes this. Shift-click an item to link it."
-    or "Click the quest to keep this open. Shift-click an item to link it.")
+  local from = d.recorded and (U.FROM_RECORD .. " ") or ""
+  hint:SetText(from .. (U.state.pinned
+    and "Drag to move it. Escape, X or a click elsewhere closes it. Shift-click an item to link it."
+    or "Click the quest to keep this open. Shift-click an item to link it."))
   hint:Show()
   y = y + (tonumber(hint:GetStringHeight()) or 12) + 4
   f:SetHeight(math.min(y + PAD * 2, 900))
@@ -312,11 +326,14 @@ end
 
 local function hold() return ns.options.holdSeconds(App().settings.popup_hold_seconds) end
 
--- q = a Quest check row: { id, title, index, ... }.
+U.FROM_RECORD = "Not in your quest log now: this is what the session recorded."
+
+-- q = a Quest check row: { id, title, index, ... }, or { id, data } with the details already worked out
+-- (the review window's quests that aren't in your log, from what was recorded).
 function U.show(anchor, q, pinned)
   if not q or not q.id then return end
   if not f then build() end
-  local d = QC().details(App().ctx.api, q.id, q.index, q.title)
+  local d = q.data or QC().details(App().ctx.api, q.id, q.index, q.title)
   if not d then return end
   U.state.anchor, U.state.data, U.state.held, U.state.away = anchor, d, 0, 0
   U.state.pinned = pinned == true
@@ -325,7 +342,14 @@ function U.show(anchor, q, pinned)
   closeX:SetShown(U.state.pinned)
   local lines = U.fill(d, look)
   f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 14, 10)
+  -- Beside the quest, on whichever side has room.
+  local right = anchor.GetRight and tonumber(anchor:GetRight())
+  local screen = UIParent.GetRight and tonumber(UIParent:GetRight())
+  if right and screen and right + 14 + WIDTH > screen then
+    f:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -14, 10)
+  else
+    f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 14, 10)
+  end
   bar:SetWidth(1); bar:SetShown(not U.state.pinned and hold() > 0)
   f:Show(); f:Raise()
   return lines
@@ -349,8 +373,11 @@ function U.close() if f then f:Hide() end end
 -- Each frame: an open popup closes when the pointer is off both the quest and the popup for a moment,
 -- and is kept once the pointer has rested on them for the hold time.
 function U.tick(dt)
-  if not f or not f:IsShown() or U.state.pinned then return end
+  if not f or not f:IsShown() then return end
   local a = U.state.anchor
+  -- The window the quest was in closed: so does its popup, kept or not.
+  if a and a.IsVisible and a:IsVisible() == false then U.close() return end
+  if U.state.pinned then return end
   local over = f:IsMouseOver() or (a and a:IsMouseOver())
   if not over then
     U.state.away = U.state.away + (dt or 0)
@@ -367,5 +394,6 @@ end
 
 function U.isShown() return f ~= nil and f:IsShown() == true end
 function U.isPinned() return U.isShown() and U.state.pinned end
+function U.frame() return f end
 
 return U

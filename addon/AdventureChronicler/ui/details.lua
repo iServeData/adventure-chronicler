@@ -84,6 +84,35 @@ function P.showQuest(owner, q)
   GameTooltip:Show()
 end
 
+-- 0.4.8: the quest rows in the details panel open the same parchment popup as Quest check. A quest in
+-- your log shows the game's details; one that isn't (turned in or dropped) shows what this session
+-- recorded about it. Without a quest ID, the tooltip above.
+local function QP() return ns.ui.questpopup end
+function P.popupQuest(q)
+  local qid = q and tonumber(q.quest_id)
+  if not qid or not QP() then return nil end
+  local api = ns.App and ns.App.ctx and ns.App.ctx.api or _G
+  local index = ns.questcheck and ns.questcheck.logIndex and ns.questcheck.logIndex(api, qid)
+  if index then return { id = qid, title = q.title, index = index } end
+  local R = ns.ui.review
+  local s = R and R.selected and ns.App and ns.App.db and ns.App.db.sessions[R.selected]
+  local d = Dt().questRecord(s, qid) or { id = qid, objectives = {}, choices = {}, always = {}, xp = 0, money = 0,
+                                          recorded = true }
+  d.title = d.title or q.title
+  d.level = d.level or q.level
+  return { id = qid, title = d.title, data = d }
+end
+
+function P.hoverQuest(owner, q)
+  local p = P.popupQuest(q)
+  if p then GameTooltip:Hide(); QP().hover(owner, p) else P.showQuest(owner, q) end
+end
+
+function P.clickQuest(owner, q)
+  local p = P.popupQuest(q)
+  if p then GameTooltip:Hide(); QP().click(owner, p) end
+end
+
 local function addLines(lines)
   for _, l in ipairs(lines or {}) do GameTooltip:AddLine(l, 0.95, 0.90, 0.79, true) end
 end
@@ -222,9 +251,11 @@ local function fill(list)
       r:SetScript("OnClick", function() if P.shiftDown() then P.link({ item = it }) end end)
     elseif l.quest then
       local q = l.quest
-      r:SetScript("OnEnter", function(self) P.showQuest(self, q) end)
+      r:SetScript("OnEnter", function(self) P.hoverQuest(self, q) end)
       r:SetScript("OnLeave", P.hideTooltip)
-      r:SetScript("OnClick", function() if P.shiftDown() then P.link({ quest = q }) end end)
+      r:SetScript("OnClick", function(self)
+        if P.shiftDown() then P.link({ quest = q }) else P.clickQuest(self, q) end
+      end)
     end
     r:Show()
     y = y + h + (l.gap or 2)
