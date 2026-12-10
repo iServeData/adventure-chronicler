@@ -8,6 +8,17 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.4.6"
+date = "2026-12-10"
+title = "Reward items easier to read"
+status = "prototype"
+
+[[release.change]]
+area = "Quests"
+kind = "fixed"
+text = "Reward items in the quest popup sit on a dark plate, like the game's own quest rewards, so their names are easy to read on the parchment."
+
+[[release]]
 version = "0.4.5"
 date = "2026-12-10"
 title = "Quest popups like the map, Recorder fits"

@@ -2,6 +2,10 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.6 · 2026-12-10 · Reward items easier to read (prototype, unreleased)
+
+- **Fixed** (Quests): Reward items in the quest popup sit on a dark plate, like the game's own quest rewards, so their names are easy to read on the parchment.
+
 ## 0.4.5 · 2026-12-10 · Quest popups like the map, Recorder fits (prototype, unreleased)
 
 - **Fixed** (Recorder): While recording, Pause, Bookmark, Review, Quests and Settings no longer run past the window's edges: when they don't fit on one row, Pause and Bookmark get a row of their own.

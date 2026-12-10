@@ -205,7 +205,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.5", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.4.6", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -265,6 +265,11 @@ describe("addon load (stubbed)", function()
       local helped = QP.look({ QuestTextContrast = { UseLightText = function() return false end,
         GetDefaultBackgroundAtlas = function() return "Fixture-Parchment" end } })
       assert.equal("Fixture-Parchment", helped.atlas); assert.is_false(helped.light)
+      -- 0.4.6: item cards sit on a dark plate on every preset, so the quality colours read.
+      for _, light in ipairs({ false, true }) do
+        local plate = QP.plate({ light = light })
+        assert.is_true(plate[1] + plate[2] + plate[3] < 0.6); assert.is_true(plate[4] >= 0.85)
+      end
       _G.GetQuestLogQuestText, _G.GetQuestLogRewardXP, _G.GetQuestLogRewardMoney = nil, nil, nil
       _G.C_QuestLog, _G.GetNumQuestLogChoices, _G.GetQuestLogChoiceInfo, _G.GetQuestLogItemLink = nil, nil, nil, nil
       -- 0.4.4: quests under their quest log zone heading, with counts; Share only in a group, for a quest
@@ -346,7 +351,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.5", ns.ui.whatsnew.current().version)
+      assert.equal("0.4.6", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

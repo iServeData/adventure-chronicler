@@ -78,6 +78,13 @@ function U.look(api)
            text = textC, title = titleC }
 end
 
+-- The item card's plate: { r, g, b, alpha, edge r, g, b }. Dark brown on the light presets, a little
+-- lighter than the background on Black.
+function U.plate(look)
+  if look.light then return { 0.16, 0.14, 0.11, 0.95, 0.42, 0.34, 0.20 } end
+  return { 0.13, 0.09, 0.05, 0.88, 0.36, 0.25, 0.12 }
+end
+
 -- ----------------------------------------------------------------- building
 
 local function edge(layer)
@@ -119,8 +126,10 @@ local function card(i)
   if cards[i] then return cards[i] end
   local c = CreateFrame("Button", nil, content)
   c:SetSize(CARD_W, CARD_H)
-  c.back = c:CreateTexture(nil, "BACKGROUND")
-  c.back:SetAllPoints()
+  c.edge = c:CreateTexture(nil, "BACKGROUND", nil, 1)
+  c.edge:SetAllPoints()
+  c.back = c:CreateTexture(nil, "BACKGROUND", nil, 2)
+  c.back:SetPoint("TOPLEFT", 1, -1); c.back:SetPoint("BOTTOMRIGHT", -1, 1)
   c.icon = c:CreateTexture(nil, "ARTWORK")
   c.icon:SetSize(36, 36); c.icon:SetPoint("LEFT", 2, 0)
   c.count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
@@ -207,7 +216,6 @@ end
 -- ----------------------------------------------------------------- filling in
 
 local function esc(s) return (tostring(s or ""):gsub("|", "||")) end
-local function hex(c) return string.format("%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
 
 local function lay(items, y, look, start)
   local i = start
@@ -216,14 +224,15 @@ local function lay(items, y, look, start)
     c.item = it
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", ((j - 1) % 2) * (CARD_W + 12), -(y + math.floor((j - 1) / 2) * (CARD_H + 6)))
-    c.back:SetColorTexture(look.light and 1 or 0, look.light and 1 or 0, look.light and 1 or 0,
-      look.light and 0.08 or 0.12)
+    -- A dark plate behind each item, like the game's own quest rewards, so the quality colours read on
+    -- light parchment too (0.4.6: a faint tint was too light).
+    local plate = U.plate(look)
+    c.back:SetColorTexture(plate[1], plate[2], plate[3], plate[4])
+    c.edge:SetColorTexture(plate[5], plate[6], plate[7], 0.9)
     c.icon:SetTexture(itemIcon(it.item_id))
     c.count:SetText((it.count or 1) > 1 and tostring(it.count) or "")
     local q = quality(it.item_id)
-    local qc = q and ns.options.QUALITY_COLOUR[q]
-    -- White (Common) names on parchment can't be read, so they take the text colour there.
-    if not qc or (q == 1 and not look.light) then qc = hex(look.text) end
+    local qc = q and ns.options.QUALITY_COLOUR[q] or "f2e6c9"
     c.name:SetText("|cff" .. qc .. esc(it.name or ("Item " .. tostring(it.item_id))) .. "|r")
     c:Show()
     i = i + 1
