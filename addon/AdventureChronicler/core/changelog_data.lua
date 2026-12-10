@@ -4,6 +4,19 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.4.4", date = "2026-12-09", status = "prototype, unreleased",
+    title = "Party quests by zone, with counts and Share",
+    changes = {
+      { kind = "Improved", area = "Quests",
+        text = "Party quests groups your quests under the same zone headings as your quest log, each with how many quests it has and how many you could share. Click a heading to fold it." },
+      { kind = "New", area = "Quests",
+        text = "Counts at the top of Party quests: for each party member who answered, how many of your quests they've done, have or haven't done." },
+      { kind = "New", area = "Quests",
+        text = "A Share button on each quest you can share, the same as the quest log's Share: the game offers it to your party and each member accepts or declines." },
+      { kind = "Improved", area = "Quests",
+        text = "When a party member asks about your quests, the question now opens in an Adventure Chronicler window, with Answer, Always answer and Not now." },
+    },
+  },
   { version = "0.4.3", date = "2026-12-09", status = "prototype, unreleased",
     title = "Party quests answers on WoW Forever",
     changes = {

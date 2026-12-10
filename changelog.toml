@@ -8,6 +8,32 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.4.4"
+date = "2026-12-09"
+title = "Party quests by zone, with counts and Share"
+status = "prototype"
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "Party quests groups your quests under the same zone headings as your quest log, each with how many quests it has and how many you could share. Click a heading to fold it."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Counts at the top of Party quests: for each party member who answered, how many of your quests they've done, have or haven't done."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "A Share button on each quest you can share, the same as the quest log's Share: the game offers it to your party and each member accepts or declines."
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "When a party member asks about your quests, the question now opens in an Adventure Chronicler window, with Answer, Always answer and Not now."
+
+[[release]]
 version = "0.4.3"
 date = "2026-12-09"
 title = "Party quests answers on WoW Forever"

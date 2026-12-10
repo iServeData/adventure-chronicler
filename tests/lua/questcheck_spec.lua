@@ -128,6 +128,42 @@ describe("Quest check", function()
     assert.is_true(QC.forever({ WOW_PROJECT_ID = 18 }))
   end)
 
+  it("groups quests by quest log zone, counts answers and shares on a press (0.4.4)", function()
+    local api = game()
+    local entries = { { isHeader = true, title = "Fixture Vale" }, { questID = 202, title = "Fixture Wolves" },
+                      { isHeader = true, title = "Fixture Hills" }, { questID = 303, title = "Fixture Letters" } }
+    api.C_QuestLog.GetNumQuestLogEntries = function() return #entries end
+    api.C_QuestLog.GetInfo = function(i) return entries[i] end
+    local zones, order = QC.logZones(api)
+    assert.are.same({ [202] = "Fixture Vale", [303] = "Fixture Hills" }, zones)
+    assert.are.same({ "Fixture Vale", "Fixture Hills" }, order)
+    assert.is_true((QC.ask(api, 100)))
+    QC.onMessage(api, ON, 101, "ACQUEST", "1=" .. QC.asked.no .. ":202d,303n", "PARTY", "Fixturea")
+    local list, members = QC.rows(api)
+    local groups = QC.groups(list)
+    assert.are.equal(2, #groups)
+    assert.are.equal("Fixture Vale", groups[1].zone); assert.are.equal(0, groups[1].share)
+    assert.are.equal("Fixture Hills", groups[2].zone); assert.are.equal(1, groups[2].share)
+    local c = QC.counts(list, members)
+    assert.are.same({ name = "Fixturea", done = 1, in_log = 0, not_done = 1, no_addon = 0 }, c[1])
+    assert.are.same({ name = "Fixtureb", done = 0, in_log = 0, not_done = 0, no_addon = 2 }, c[2])
+    -- Share: only when the game says the quest can be shared; the player's selection is put back.
+    assert.is_nil(QC.pushable(api, 202))
+    local selected, pushed = 7, 0
+    api.C_QuestLog.IsPushableQuest = function(id) return id == 202 end
+    api.C_QuestLog.GetSelectedQuest = function() return selected end
+    api.C_QuestLog.SetSelectedQuest = function(id) selected = id end
+    api.QuestLogPushQuest = function() pushed = pushed + 1 end
+    assert.is_true((QC.share(api, 202)))
+    assert.are.equal(1, pushed); assert.are.equal(7, selected)
+    local ok, why = QC.share(api, 303)
+    assert.is_false(ok); assert.are.equal("not_shareable", why)
+    api.group = {}
+    local ok2, why2 = QC.share(api, 202)
+    assert.is_false(ok2); assert.are.equal("alone", why2)
+    assert.are.equal(1, pushed)
+  end)
+
   it("reports why the game refused to send an ask (0.4.3)", function()
     local api = game()
     api.C_ChatInfo.SendAddonMessage = function() return 11 end

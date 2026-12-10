@@ -205,7 +205,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.3", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.4.4", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -234,6 +234,38 @@ describe("addon load (stubbed)", function()
       assert.truthy(shown[1].title:find("Fixture Wolves", 1, true)); assert.is_true(shown[1].hover)
       assert.equal(1, #shown[1].items)
       assert.truthy(shown[1].items[1].text:find("[Fixture Mantle]", 1, true)); assert.is_true(shown[1].items[1].hover)
+      -- 0.4.4: quests under their quest log zone heading, with counts; Share only in a group, for a quest
+      -- the game says can be shared.
+      local pushed = 0
+      _G.C_QuestLog = { GetNumQuestLogEntries = function() return 2 end,
+        GetInfo = function(i)
+          if i == 1 then return { isHeader = true, title = "Fixture Vale" } end
+          return { questID = 202, title = "Fixture Wolves", level = 10, questLogIndex = 2 }
+        end,
+        GetQuestObjectives = function() return {} end, IsQuestFlaggedCompleted = function() return false end,
+        GetSelectedQuest = function() return 0 end, SetSelectedQuest = function() end,
+        IsPushableQuest = function() return true end }
+      _G.QuestLogPushQuest = function() pushed = pushed + 1 end
+      ns.questcheck.rewardCache = {}
+      ns.ui.questcheck.refresh()
+      assert.same({ "- Fixture Vale  |cffa898801 quest|r" }, ns.ui.questcheck.zones())
+      assert.same({ false }, ns.ui.questcheck.shareShown())   -- not in a group
+      _G.IsInGroup = function() return true end
+      ns.ui.questcheck.refresh()
+      assert.same({ true }, ns.ui.questcheck.shareShown())
+      assert.is_true((ns.questcheck.share(ns.App.ctx.api, 202)))
+      assert.equal(1, pushed)
+      _G.IsInGroup = nil
+      _G.C_QuestLog, _G.QuestLogPushQuest = nil, nil
+      -- The themed answer prompt (0.4.4) in place of the game's plain popup.
+      local went = 0
+      ns.ui.partyprompt.show("Fixturea Fixturevale", 3, function() went = went + 1 end)
+      assert.truthy(ns.ui.partyprompt.text():find("Fixturea Fixturevale", 1, true))
+      assert.truthy(ns.ui.partyprompt.text():find("3 quests", 1, true))
+      ns.ui.partyprompt.choose(true)
+      assert.equal(1, went); assert.is_false(settings.party_quest_ask_first)
+      assert.is_nil(ns.ui.partyprompt.pending())
+      settings.party_quest_ask_first = true
       -- The Recorder's links (0.4.1): Quests between Review and Settings, with and without a session.
       assert.same({ "review", "sep1", "quests", "sep2", "settings" }, ns.ui.recorder.linkRow(false))
       assert.same({ "pause", "sep1", "mark", "sep2", "review", "sep3", "quests", "sep4", "settings" },
@@ -244,7 +276,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.3", ns.ui.whatsnew.current().version)
+      assert.equal("0.4.4", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

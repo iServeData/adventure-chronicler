@@ -440,6 +440,89 @@ function QC.onRoster(api)
   for who in pairs(QC.allowed) do if not keep[who] then QC.allowed[who] = nil end end
 end
 
+-- The zone each quest in your log sits under (0.4.4), as the game's quest log groups them: the header above
+-- it ("Tanaris", "Dungeons"). { [quest id] = zone }, and the zones in log order.
+function QC.logZones(api)
+  local zone, order, seen, cur = {}, {}, {}, nil
+  local function add(id, z)
+    if not z then return end
+    zone[id] = z
+    if not seen[z] then seen[z] = true; order[#order + 1] = z end
+  end
+  local C = api.C_QuestLog
+  if C and C.GetNumQuestLogEntries and C.GetInfo then
+    local ok, n = pcall(C.GetNumQuestLogEntries)
+    if ok and type(n) == "number" then
+      for i = 1, math.min(n, 200) do
+        local okInfo, info = pcall(C.GetInfo, i)
+        if okInfo and type(info) == "table" then
+          if info.isHeader then cur = type(info.title) == "string" and info.title or nil
+          elseif type(info.questID) == "number" then add(info.questID, cur) end
+        end
+      end
+      return zone, order
+    end
+  end
+  if api.GetNumQuestLogEntries and api.GetQuestLogTitle then
+    for i = 1, math.min(api.GetNumQuestLogEntries() or 0, 200) do
+      local title, _, _, isHeader, _, _, _, id = api.GetQuestLogTitle(i)
+      if isHeader then cur = title elseif id then add(id, cur) end
+    end
+  end
+  return zone, order
+end
+
+-- Can you share this quest with your party (0.4.4)? true, false, or nil when the game won't say.
+function QC.pushable(api, id)
+  local C = api.C_QuestLog
+  if not (C and C.IsPushableQuest) or not api.QuestLogPushQuest then return nil end
+  local ok, yes = pcall(C.IsPushableQuest, id)
+  if not ok then return nil end
+  return yes == true
+end
+
+-- Shares one quest from your log with your party, the same as the quest log's Share button: you press it,
+-- the game offers the quest to each member, and they accept or decline. Your own quest log selection is
+-- put back. Returns true, or false and why ("alone", "not_shareable").
+function QC.share(api, id)
+  if not QC.channel(api) then return false, "alone" end
+  if not QC.pushable(api, id) then return false, "not_shareable" end
+  local C = api.C_QuestLog
+  local prev = C.GetSelectedQuest and C.GetSelectedQuest() or nil
+  local ok = pcall(function() C.SetSelectedQuest(id); api.QuestLogPushQuest() end)
+  if prev and prev ~= id then pcall(C.SetSelectedQuest, prev) end
+  if not ok then return false, "not_shareable" end
+  return true
+end
+
+-- The rows grouped by zone (0.4.4), in quest log order: { { zone, rows = {...}, share = n } ... }.
+-- share: how many quests in the zone someone who answered hasn't done.
+function QC.groups(list)
+  local out, at = {}, {}
+  for _, q in ipairs(list) do
+    local z = q.zone or "Other quests"
+    if not at[z] then at[z] = #out + 1; out[#out + 1] = { zone = z, rows = {}, share = 0 } end
+    local g = out[at[z]]
+    g.rows[#g.rows + 1] = q
+    if #q.share > 0 then g.share = g.share + 1 end
+  end
+  return out
+end
+
+-- Counts per group member over the rows (0.4.4): { { name, done, in_log, not_done, no_addon } ... }.
+function QC.counts(list, members)
+  local out = {}
+  for i, m in ipairs(members) do
+    local c = { name = m, done = 0, in_log = 0, not_done = 0, no_addon = 0 }
+    for _, q in ipairs(list) do
+      local st = q.members[i] and q.members[i].status or "no_addon"
+      c[st] = (c[st] or 0) + 1
+    end
+    out[#out + 1] = c
+  end
+  return out
+end
+
 -- The rows the Party quests window shows: one per quest in your log, with every group member's answer.
 -- { { id, title, you = status, members = { { name, status } ... }, share = { names not done } } }
 function QC.rows(api)
@@ -447,10 +530,11 @@ function QC.rows(api)
   local members = QC.members(api)
   table.sort(members, function(a, b) return a:lower() < b:lower() end)
   local units = QC.units(api)
+  local zones = QC.logZones(api)
   local out = {}
   for _, id in ipairs(order) do
     local row = { id = id, title = log[id] ~= "" and log[id] or ("Quest " .. id), members = {}, share = {},
-                  rewards = QC.rewards(api, id, index[id]) }
+                  rewards = QC.rewards(api, id, index[id]), zone = zones[id], pushable = QC.pushable(api, id) }
     for _, m in ipairs(members) do
       local st = QC.answers[m] and QC.answers[m][id] or (QC.answers[m] and "not_answered") or "no_addon"
       if st == "not_answered" then st = "no_addon" end

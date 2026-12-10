@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.4.3"
+App.VERSION = "0.4.4"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -428,7 +428,9 @@ end
 function App.onAddonMessage(prefix, msg, channel, sender)
   local QC = ns.questcheck
   local r = QC.onMessage(api, App.settings, App.now(), prefix, msg, channel, sender, function(who, n, go)
-    if api.StaticPopup_Show then
+    if ns.ui and ns.ui.partyprompt then
+      ns.ui.partyprompt.show(who, n, go)   -- 0.4.4: themed like the other windows
+    elseif api.StaticPopup_Show then
       api.StaticPopup_Show("ADVENTURECHRONICLER_PARTY_ANSWER", who, tostring(n), { go = go })
     end
   end)

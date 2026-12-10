@@ -8,8 +8,9 @@ ns.ui = ns.ui or {}
 local U = {}
 ns.ui.questcheck = U
 
-local f, input, results, askButton, askNote, scroll, body, empty
-local rows = {}
+local f, input, results, askButton, askNote, scroll, body, empty, summary
+local rows, heads = {}, {}
+U.collapsed = {}   -- zone -> true while folded (0.4.4); kept for the session
 local COLOUR = { done = "8fd18f", in_log = "e0c070", not_done = "f0e6cf", no_addon = "a89880" }
 
 local function W() return ns.ui.widgets end
@@ -66,11 +67,51 @@ local function row(i)
   r.rewardLabel = W().text(r, "body", 11, W().MUTED)
   r.who = W().text(r, "body", 12, W().CREAM)
   r.who:SetJustifyH("LEFT")
+  -- Share (0.4.4): the quest log's own Share, from here. The game offers it to each member to accept.
+  r.shareBtn = W().button(r, "Share", 64, function()
+    local ok, why = QC().share(App().ctx.api, r.questId)
+    if ok then App().print("Shared " .. (r.questTitle or "the quest") .. " with your party.")
+    else App().print(why == "alone" and "Join a party to share." or "This quest can't be shared.") end
+  end, "dark", 20)
+  r.shareBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
   rows[i] = r
   return r
 end
 
 local function esc(s) return (tostring(s or ""):gsub("|", "||")) end
+
+-- A zone heading (0.4.4), like the quest log's: click to fold or unfold its quests.
+local function head(i)
+  if heads[i] then return heads[i] end
+  local h = CreateFrame("Button", nil, body)
+  h:SetHeight(20)
+  h.text = W().text(h, "body", 13, W().GOLD)
+  h.text:SetPoint("LEFT", 0, 0); h.text:SetJustifyH("LEFT"); h.text:SetWordWrap(false)
+  h.rule = h:CreateTexture(nil, "ARTWORK")
+  h.rule:SetColorTexture(W().GOLD[1], W().GOLD[2], W().GOLD[3], 0.35)
+  h.rule:SetHeight(1)
+  h.rule:SetPoint("BOTTOMLEFT", 0, 0); h.rule:SetPoint("BOTTOMRIGHT", 0, 0)
+  h:SetScript("OnClick", function(self)
+    U.collapsed[self.zone] = not U.collapsed[self.zone] or nil
+    U.refresh()
+  end)
+  heads[i] = h
+  return h
+end
+
+local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
+
+-- One line per member who answered: how many of your quests they've done, have or haven't done.
+local function countsText(list, members)
+  local lines = {}
+  for _, c in ipairs(QC().counts(list, members)) do
+    if QC().answers[c.name] or c.in_log > 0 then
+      lines[#lines + 1] = string.format("|cfff0e6cf%s:|r  |cff8fd18f%d done|r   |cffe0c070%d has it|r   "
+        .. "|cfff0e6cf%d not done|r", esc(c.name), c.done, c.in_log, c.not_done)
+    end
+  end
+  return table.concat(lines, "\n")
+end
 
 local function itemText(it)
   local q = it.item_id and ns.ui.review and ns.ui.review.qualityOf and ns.ui.review.qualityOf(it.item_id)
@@ -85,7 +126,7 @@ local function layoutRewards(r, rewards, top)
   for _, b in pairs(itemsOf[r] or {}) do b:Hide() end
   r.rewardLabel:Hide()
   if not rewards or #rewards == 0 then return 0 end
-  local width = tonumber(body:GetWidth()) or 490
+  local width = (tonumber(body:GetWidth()) or 490) - 10   -- rows sit 10 in, under their zone
   local choice = false
   for _, it in ipairs(rewards) do if it.kind == "choice" then choice = true end end
   r.rewardLabel:ClearAllPoints()
@@ -121,44 +162,73 @@ local function refresh()
   if not f or not f:IsShown() then return end
   local api = App().ctx.api
   local list, members = QC().rows(api)
+  local channel = QC().channel(api)
   for _, r in ipairs(rows) do r:Hide() end
+  for _, h in ipairs(heads) do h:Hide() end
   local y = 0
-  for i, q in ipairs(list) do
-    local r = row(i)
-    r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-    r.title:SetText(esc(q.title) .. "  |cffa89880" .. q.id .. "|r")
-    r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4))
-    local quest = { quest_id = q.id, title = q.title }
-    hover(r.head, function(self) P().showQuest(self, quest) end, { quest = quest })
-    local top = 21
-    top = top + layoutRewards(r, q.rewards, top)
-    local bits = {}
-    for _, m in ipairs(q.members) do
-      bits[#bits + 1] = "|cff" .. COLOUR[m.status] .. m.name .. ": " .. QC().LABEL[m.status] .. "|r"
+  local counts = countsText(list, members)
+  summary:SetShown(counts ~= "")
+  if counts ~= "" then
+    summary:ClearAllPoints()
+    summary:SetPoint("TOPLEFT", 0, 0); summary:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+    summary:SetText(counts)
+    y = (tonumber(summary:GetStringHeight()) or 16) + 10
+  end
+  local n = 0
+  for gi, g in ipairs(QC().groups(list)) do
+    local h = head(gi)
+    h.zone = g.zone
+    h:ClearAllPoints()
+    h:SetPoint("TOPLEFT", 0, -y); h:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+    local more = g.share > 0 and ("  |cff8fd18f" .. g.share .. " to share|r") or ""
+    h.text:SetText((U.collapsed[g.zone] and "+ " or "- ") .. esc(g.zone) .. "  |cffa89880"
+      .. plural(#g.rows, "quest", "quests") .. "|r" .. more)
+    h:Show()
+    y = y + 26
+    if not U.collapsed[g.zone] then
+      for _, q in ipairs(g.rows) do
+        n = n + 1
+        local r = row(n)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 10, -y); r:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+        r.questId, r.questTitle = q.id, q.title
+        r.title:SetText(esc(q.title) .. "  |cffa89880" .. q.id .. "|r")
+        r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4))
+        local quest = { quest_id = q.id, title = q.title }
+        hover(r.head, function(self) P().showQuest(self, quest) end, { quest = quest })
+        r.canShare = channel ~= nil and q.pushable == true
+        r.shareBtn:SetShown(r.canShare)
+        local top = 21
+        top = top + layoutRewards(r, q.rewards, top)
+        local bits = {}
+        for _, m in ipairs(q.members) do
+          bits[#bits + 1] = "|cff" .. COLOUR[m.status] .. esc(m.name) .. ": " .. QC().LABEL[m.status] .. "|r"
+        end
+        local line = #bits > 0 and table.concat(bits, "   ") or "|cffa89880No one else in your group.|r"
+        if #q.share > 0 then
+          line = line .. "\n|cff8fd18fCould share with " .. table.concat(q.share, ", ") .. "|r"
+        end
+        r.who:ClearAllPoints()
+        r.who:SetPoint("TOPLEFT", 0, -top); r.who:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+        r.who:SetText(line)
+        local hgt = top + math.max(16, tonumber(r.who:GetStringHeight()) or 16) + 10
+        r:SetHeight(hgt)
+        r:Show()
+        y = y + hgt
+      end
     end
-    local line = #bits > 0 and table.concat(bits, "   ") or "|cffa89880No one else in your group.|r"
-    if #q.share > 0 then line = line .. "\n|cff8fd18fCould share with " .. table.concat(q.share, ", ") .. "|r" end
-    r.who:ClearAllPoints()
-    r.who:SetPoint("TOPLEFT", 0, -top); r.who:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-    r.who:SetText(line)
-    local h = top + math.max(16, tonumber(r.who:GetStringHeight()) or 16) + 10
-    r:SetHeight(h)
-    r:Show()
-    y = y + h
   end
   empty:SetShown(#list == 0)
   scroll.setContentHeight(y)
-  local channel = QC().channel(api)
   askButton:SetEnabled(channel ~= nil and #list > 0)
   if not channel then askNote:SetText("Join a party to ask.")
   elseif not QC().asked then
     askNote:SetText(#members .. " in your group. Has it shows by itself for members near you; for Done and Not "
       .. "done, press Ask my party (they need Adventure Chronicler).")
   else
-    local n = 0
-    for _ in pairs(QC().answers) do n = n + 1 end
-    askNote:SetText(string.format("%d of %d answered. Only members with Adventure Chronicler can answer.", n,
+    local answered = 0
+    for _ in pairs(QC().answers) do answered = answered + 1 end
+    askNote:SetText(string.format("%d of %d answered. Only members with Adventure Chronicler can answer.", answered,
       #members))
   end
 end
@@ -208,6 +278,8 @@ local function build()
   askNote:SetPoint("TOPLEFT", 20, -208); askNote:SetPoint("RIGHT", -20, 0)
   askNote:SetJustifyH("LEFT")
   scroll, body = W().scroll(f, 490, 196)
+  summary = W().text(body, "body", 12, W().CREAM)
+  summary:SetJustifyH("LEFT")
   empty = W().text(f, "body", 12, W().MUTED)
   empty:SetPoint("TOPLEFT", 20, -244)
   empty:SetText("Your quest log is empty.")
@@ -215,7 +287,7 @@ local function build()
   note:SetPoint("BOTTOMLEFT", 20, 48); note:SetPoint("RIGHT", -20, 0)
   note:SetJustifyH("LEFT")
   note:SetText("Not done doesn't mean they can take it: level, class and earlier quests still apply. "
-    .. "Answers aren't saved and nothing is shared for you.")
+    .. "Answers aren't saved. Share offers a quest to your party only when you press it.")
   -- The list fills the space between the party heading and this note, so the note never covers it.
   scroll:ClearAllPoints()
   scroll:SetPoint("TOPLEFT", 20, -238)
@@ -254,6 +326,20 @@ function U.open(query)
 end
 
 function U.results() return results and results:GetText() end
+
+-- For the load test: the zone headings shown, and whether each shown row has its Share button.
+function U.zones()
+  local out = {}
+  for _, h in ipairs(heads) do
+    if h:IsShown() ~= false and h.text:GetText() then out[#out + 1] = h.text:GetText() end
+  end
+  return out
+end
+function U.shareShown()
+  local out = {}
+  for _, r in ipairs(rows) do if r:IsShown() ~= false and r.title:GetText() then out[#out + 1] = r.canShare end end
+  return out
+end
 
 -- For the load test: each shown row's title, reward texts and whether they have hover popups.
 function U.shown()

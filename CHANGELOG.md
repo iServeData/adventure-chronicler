@@ -2,6 +2,13 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.4 · 2026-12-09 · Party quests by zone, with counts and Share (prototype, unreleased)
+
+- **Improved** (Quests): Party quests groups your quests under the same zone headings as your quest log, each with how many quests it has and how many you could share. Click a heading to fold it.
+- **New** (Quests): Counts at the top of Party quests: for each party member who answered, how many of your quests they've done, have or haven't done.
+- **New** (Quests): A Share button on each quest you can share, the same as the quest log's Share: the game offers it to your party and each member accepts or declines.
+- **Improved** (Quests): When a party member asks about your quests, the question now opens in an Adventure Chronicler window, with Answer, Always answer and Not now.
+
 ## 0.4.3 · 2026-12-09 · Party quests answers on WoW Forever (prototype, unreleased)
 
 - **Fixed** (Quests): Ask my party now gets answers on WoW Forever. Party members' asks and answers come from their full first and second name, which the add-on didn't match to your group before, so everyone showed No answer. Other game editions keep using one name.
