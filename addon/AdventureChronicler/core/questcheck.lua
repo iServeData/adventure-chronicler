@@ -142,15 +142,21 @@ end
 local function short(name) return (name or ""):match("^([^%-]+)") or name or "" end
 QC.short = short
 
--- WoW Forever (0.4.3): characters have a first and a second name, add-on messages come from the full
--- name ("First Second"), and UnitName gives the second name as its second value. On other clients that
--- value is a realm and senders look like "Name-Realm". A unit's key is "Name Second" when it has one.
+-- WoW Forever (0.4.3) requires two names: add-on messages come from the full name ("First Second"), and
+-- UnitName gives the second name as its second value. Retail and the other editions use one name: that
+-- second value is a realm there, and senders look like "Name-Realm". So a unit's key is "First Second"
+-- on Forever and "Name" everywhere else.
+QC.PROJECT_FOREVER = 18   -- WOW_PROJECT_CAMELOT, Forever's project ID
+function QC.forever(api)
+  local id = api.WOW_PROJECT_ID
+  return id ~= nil and id == (api.WOW_PROJECT_CAMELOT or QC.PROJECT_FOREVER)
+end
 local function unitKey(api, unit)
   if not api.UnitName then return nil end
   local name, second = api.UnitName(unit)
   if type(name) ~= "string" or name == "" then return nil end
   name = short(name)
-  if type(second) == "string" and second ~= "" then return name .. " " .. second end
+  if QC.forever(api) and type(second) == "string" and second ~= "" then return name .. " " .. second end
   return name
 end
 QC.unitKey = unitKey
@@ -192,11 +198,12 @@ function QC.units(api)
 end
 
 -- The member key an add-on message's sender belongs to, or nil when they aren't in your group.
--- "First Second" (WoW Forever), "Name-Realm" and "Name" all match.
+-- Forever: the full "First Second". Elsewhere: "Name-Realm" or "Name", matched by name.
 function QC.senderKey(api, sender)
   if type(sender) ~= "string" or sender == "" then return nil end
   local units = roster(api)
-  for _, k in ipairs({ sender, (sender:gsub("%-", " ", 1)), short(sender) }) do
+  local tries = QC.forever(api) and { sender } or { short(sender) }
+  for _, k in ipairs(tries) do
     if units[k] then return k end
   end
   return nil

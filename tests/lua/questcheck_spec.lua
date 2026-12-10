@@ -99,7 +99,7 @@ describe("Quest check", function()
 
   it("matches WoW Forever's two-name senders to the group (0.4.3)", function()
     -- Forever: UnitName gives the second name as its second value; messages come from "First Second".
-    local api = game()
+    local api = game({ WOW_PROJECT_ID = 18, WOW_PROJECT_CAMELOT = 18 })
     local second = { Fixtureme = "Fixturehome", Fixturea = "Fixturevale", Fixtureb = "Fixturedoon" }
     local plain = api.UnitName
     api.UnitName = function(u) local n = plain(u); return n, n and second[n] end
@@ -114,6 +114,18 @@ describe("Quest check", function()
       "Fixtureb Fixturedoon"))
     local rows = QC.rows(api)
     assert.are.same({ name = "Fixtureb Fixturedoon", status = "done" }, rows[1].members[2])
+  end)
+
+  it("uses one name on retail and the other editions (0.4.3)", function()
+    -- There UnitName's second value is a realm (cross-realm members) and senders are "Name-Realm".
+    local api = game({ WOW_PROJECT_ID = 1, WOW_PROJECT_CAMELOT = 18 })
+    local plain = api.UnitName
+    api.UnitName = function(u) local n = plain(u); return n, n == "Fixturea" and "Fixturerealm" or nil end
+    assert.are.same({ "Fixturea", "Fixtureb" }, QC.members(api))
+    assert.are.equal("answered", QC.onMessage(api, ON, 10, "ACQUEST", "1?4:101", "PARTY", "Fixturea-Fixturerealm"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 20, "ACQUEST", "1?5:101", "PARTY", "Fixtureb Fixturedoon"))
+    assert.is_false(QC.forever(api))
+    assert.is_true(QC.forever({ WOW_PROJECT_ID = 18 }))
   end)
 
   it("reports why the game refused to send an ask (0.4.3)", function()

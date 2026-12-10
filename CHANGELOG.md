@@ -4,7 +4,7 @@ Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not t
 
 ## 0.4.3 · 2026-12-09 · Party quests answers on WoW Forever (prototype, unreleased)
 
-- **Fixed** (Quests): Ask my party now gets answers on WoW Forever. Party members' asks and answers come from their full first and second name, which the add-on didn't match to your group before, so everyone showed No answer.
+- **Fixed** (Quests): Ask my party now gets answers on WoW Forever. Party members' asks and answers come from their full first and second name, which the add-on didn't match to your group before, so everyone showed No answer. Other game editions keep using one name.
 - **Improved** (Quests): If the game won't send your ask (too many messages, an instance or fight, or an account that can't send add-on messages), Ask my party says why instead of waiting for answers that can't come.
 
 ## 0.4.2 · 2026-12-09 · Reward items in Quest check, smoother resizing (prototype, unreleased)

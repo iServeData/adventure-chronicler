@@ -8,7 +8,7 @@ ns.CHANGELOG = {
     title = "Party quests answers on WoW Forever",
     changes = {
       { kind = "Fixed", area = "Quests",
-        text = "Ask my party now gets answers on WoW Forever. Party members' asks and answers come from their full first and second name, which the add-on didn't match to your group before, so everyone showed No answer." },
+        text = "Ask my party now gets answers on WoW Forever. Party members' asks and answers come from their full first and second name, which the add-on didn't match to your group before, so everyone showed No answer. Other game editions keep using one name." },
       { kind = "Improved", area = "Quests",
         text = "If the game won't send your ask (too many messages, an instance or fight, or an account that can't send add-on messages), Ask my party says why instead of waiting for answers that can't come." },
     },
