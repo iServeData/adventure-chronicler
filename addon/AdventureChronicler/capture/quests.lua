@@ -153,6 +153,7 @@ local function readLog(api)
   return out, order
 end
 Q.readLog = readLog
+Q.readObjectives = function(api, index, questID) return readObjectives(api, index, questID) end
 
 -- The short objective summary and (only when allowed) the full quest text. Selecting a quest log
 -- entry is how the game exposes this; the player's own selection is put back straight away.
@@ -176,6 +177,8 @@ local function selectAndRead(api, index, questID)
   if prev then pcall(api.SelectQuestLogEntry, prev) end
   return ok, desc, summary
 end
+
+Q.selectAndRead = function(api, index, questID) return selectAndRead(api, index, questID) end
 
 local function readText(api, index, questID, wantFull)
   if not api.GetQuestLogQuestText then return {} end

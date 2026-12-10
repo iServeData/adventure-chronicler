@@ -229,11 +229,44 @@ describe("addon load (stubbed)", function()
       ns.questcheck.rewardCache = {}
       ns.ui.questcheck.refresh()
       local shown = ns.ui.questcheck.shown()
-      _G.C_QuestLog, _G.GetNumQuestLogChoices, _G.GetQuestLogChoiceInfo, _G.GetQuestLogItemLink = nil, nil, nil, nil
       assert.equal(1, #shown)
       assert.truthy(shown[1].title:find("Fixture Wolves", 1, true)); assert.is_true(shown[1].hover)
-      assert.equal(1, #shown[1].items)
-      assert.truthy(shown[1].items[1].text:find("[Fixture Mantle]", 1, true)); assert.is_true(shown[1].items[1].hover)
+      -- 0.4.5: the rewards moved into the quest popup, laid out like the map's quest details.
+      local QP = ns.ui.questpopup
+      _G.C_QuestLog.GetQuestObjectives = function()
+        return { { text = "Fixture Wolf slain: 3/8", finished = false, numFulfilled = 3, numRequired = 8 } }
+      end
+      _G.GetQuestLogQuestText = function() return "Fixture description text.", "Slay 8 Fixture Wolves." end
+      _G.GetQuestLogRewardXP = function() return 4050 end
+      _G.GetQuestLogRewardMoney = function() return 12050 end
+      ns.questcheck.detailCache = {}
+      local q = { id = 202, title = "Fixture Wolves", index = 1 }
+      local lines = QP.show(shown[1].head, q)
+      local all = table.concat(lines, "\n")
+      for _, want in ipairs({ "Fixture Wolves", "Slay 8 Fixture Wolves.", "- Fixture Wolf slain: 3/8", "Description",
+                              "Fixture description text.", "Rewards", "You will receive:", "[Fixture Mantle]",
+                              "1g 20s 50c", "Experience: 4,050" }) do
+        assert.truthy(all:find(want, 1, true), want)
+      end
+      assert.is_true(QP.isShown()); assert.is_false(QP.isPinned())
+      settings.popup_hold_seconds = 1
+      QP.tick(0.5); assert.is_false(QP.isPinned())    -- resting on it, not long enough yet
+      QP.tick(0.6); assert.is_true(QP.isPinned())     -- kept after the hold time
+      QP.close(); assert.is_false(QP.isShown())
+      QP.click(shown[1].head, q); assert.is_true(QP.isPinned())   -- a click keeps it
+      QP.click(shown[1].head, q); assert.is_false(QP.isShown())   -- and a second click closes it
+      settings.popup_hold_seconds = 0
+      QP.show(shown[1].head, q); QP.tick(5); assert.is_false(QP.isPinned())   -- 0: only a click keeps it
+      QP.close()
+      settings.popup_hold_seconds = 1
+      -- The parchment follows Quest Text Contrast: the game's helper where it has one, else the setting.
+      assert.is_true(QP.look({ C_CVar = { GetCVar = function() return "4" end } }).light)
+      assert.is_false(QP.look({ C_CVar = { GetCVar = function() return "1" end } }).light)
+      local helped = QP.look({ QuestTextContrast = { UseLightText = function() return false end,
+        GetDefaultBackgroundAtlas = function() return "Fixture-Parchment" end } })
+      assert.equal("Fixture-Parchment", helped.atlas); assert.is_false(helped.light)
+      _G.GetQuestLogQuestText, _G.GetQuestLogRewardXP, _G.GetQuestLogRewardMoney = nil, nil, nil
+      _G.C_QuestLog, _G.GetNumQuestLogChoices, _G.GetQuestLogChoiceInfo, _G.GetQuestLogItemLink = nil, nil, nil, nil
       -- 0.4.4: quests under their quest log zone heading, with counts; Share only in a group, for a quest
       -- the game says can be shared.
       local pushed = 0
@@ -299,6 +332,14 @@ describe("addon load (stubbed)", function()
       local hit2 = W.fullTextOnHover(_G.UIParent, short)
       rawget(hit2, "_OnEnter")(hit2)
       assert.is_nil(tipText)
+      slash("set popuphold 2"); assert.equal(2, settings.popup_hold_seconds)
+      slash("set popuphold 0"); assert.equal(0, settings.popup_hold_seconds)
+      slash("set popuphold 7"); assert.equal(0, settings.popup_hold_seconds)   -- not a choice: unchanged
+      settings.popup_hold_seconds = 1
+      assert.equal("Only when I click", ns.options.holdChoiceLabel(0))
+      assert.equal("After 1 second", ns.options.holdChoiceLabel(1))
+      assert.equal("After 1.5 seconds", ns.options.holdChoiceLabel(1.5))
+      assert.equal(1, ns.options.holdSeconds("junk"))
       slash("set partyanswers off"); assert.is_false(settings.party_quest_answers)
       slash("set partyanswers on"); assert.is_true(settings.party_quest_answers)
 

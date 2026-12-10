@@ -2,10 +2,13 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
-## 0.4.5 · 2026-12-10 · Recorder links fit the window, full text on hover (prototype, unreleased)
+## 0.4.5 · 2026-12-10 · Quest popups like the map, Recorder fits (prototype, unreleased)
 
 - **Fixed** (Recorder): While recording, Pause, Bookmark, Review, Quests and Settings no longer run past the window's edges: when they don't fit on one row, Pause and Bookmark get a row of their own.
 - **New** (Recorder): A recent entry or session title too long for the window ends in "..."; hover it to see the whole text in a small popup.
+- **New** (Quests): Hovering a quest in Quest check shows a popup laid out like the map's quest details: objectives with progress, the description, and the rewards as item cards with XP and money. It uses the game's parchment and follows your Quest Text Contrast setting (Options, Accessibility).
+- **Improved** (Quests): Reward items moved from their own line under each quest into the popup. Hover an item for the game's tooltip with the Equipped compare; shift-click to link it.
+- **New** (Settings): Quest popups stay open like the website's: click the quest, or rest on it for the time set in Options, Windows (1 second unless you change it; Only when I click turns the timer off). Escape, its X or a click elsewhere closes it.
 
 ## 0.4.4 · 2026-12-09 · Party quests by zone, with counts and Share (prototype, unreleased)
 

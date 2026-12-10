@@ -9,7 +9,7 @@ ns.options = O
 
 O.CATEGORIES = { "Export", "Loot", "Minimap", "Privacy", "Recording", "Windows" }
 
--- kind = "check" (default) or "quality" (the minimum quality list).
+-- kind = "check" (default), "quality" (the minimum quality list) or "hold" (seconds before a popup stays).
 O.LIST = {
   { cat = "Export", key = "include_class_level", label = "Put my class and level in exports",
     help = "Not identifying on their own." },
@@ -34,6 +34,8 @@ O.LIST = {
   { cat = "Recording", key = "record_quest_text", label = "Keep the quest giver's full text",
     help = "Objectives are always kept." },
   { cat = "Windows", key = "indicator_buttons", label = "Show the small buttons on the mini recorder" },
+  { cat = "Windows", key = "popup_hold_seconds", kind = "hold", label = "Keep a quest popup open after resting on it",
+    help = "Clicking a quest always keeps its popup open. Escape, its X or a click elsewhere closes it." },
   { cat = "Windows", key = "whats_new_on_update", label = "Show What's new once after an update",
     help = "Help, What's new opens it any time." },
 }
@@ -57,6 +59,22 @@ function O.qualityChoiceLabel(q, plain)
   local name = O.QUALITY[q] or tostring(q)
   if not plain then name = "|cff" .. (O.QUALITY_COLOUR[q] or "ffffff") .. name .. "|r" end
   return name .. (q >= 4 and " only" or " and better")
+end
+
+-- How long the pointer rests on a quest before its popup stays open (0.4.5), like the website's.
+O.HOLD_CHOICES = { 0, 0.5, 1, 1.5, 2, 3, 5 }
+
+function O.holdChoiceLabel(v)
+  v = tonumber(v) or 0
+  if v <= 0 then return "Only when I click" end
+  return "After " .. tostring(v):gsub("%.0$", "") .. (v == 1 and " second" or " seconds")
+end
+
+-- The setting as a number the popup can use: one of the choices, else the default (1 second).
+function O.holdSeconds(v)
+  v = tonumber(v)
+  for _, c in ipairs(O.HOLD_CHOICES) do if v == c then return c end end
+  return 1
 end
 
 function O.inCategory(cat)

@@ -42,6 +42,7 @@ ui\settings.lua
 ui\report.lua
 ui\whatsnew.lua
 ui\questcheck.lua
+ui\questpopup.lua
 ui\partyprompt.lua
 ui\recorder.lua
 slash.lua

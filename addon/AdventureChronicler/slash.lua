@@ -27,6 +27,7 @@ local HELP = {
   "/ac set minimap off|on  hide or show the compass button on the minimap",
   "/ac set partyanswers off|on  answer your party's quest checks (partyaskfirst: ask you first)",
   "/ac set buttons off|on  hide or show the small buttons on the mini recorder",
+  "/ac set popuphold 0|0.5|1|1.5|2|3|5  seconds resting on a quest before its popup stays open (0: click only)",
   "/ac version",
 }
 
@@ -81,6 +82,16 @@ function ns.handleSlash(msg)
       if QUALITY[val] == nil then App.print("Usage: /ac set lootquality all|common|uncommon|rare|epic") return end
       App.settings.loot_min_quality = QUALITY[val]
       App.print("Loot recorded: " .. ns.options.qualityChoiceLabel(QUALITY[val], true) .. ".")
+      App.refresh()
+      return
+    end
+    if name == "popuphold" then
+      local v = tonumber(val)
+      if v == nil or ns.options.holdSeconds(v) ~= v then
+        App.print("Usage: /ac set popuphold 0|0.5|1|1.5|2|3|5") return
+      end
+      App.settings.popup_hold_seconds = v
+      App.print("Quest popups stay open: " .. ns.options.holdChoiceLabel(v):lower() .. ".")
       App.refresh()
       return
     end

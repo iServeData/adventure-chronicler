@@ -10,7 +10,7 @@
 [[release]]
 version = "0.4.5"
 date = "2026-12-10"
-title = "Recorder links fit the window, full text on hover"
+title = "Quest popups like the map, Recorder fits"
 status = "prototype"
 
 [[release.change]]
@@ -22,6 +22,21 @@ text = "While recording, Pause, Bookmark, Review, Quests and Settings no longer 
 area = "Recorder"
 kind = "new"
 text = "A recent entry or session title too long for the window ends in \"...\"; hover it to see the whole text in a small popup."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Hovering a quest in Quest check shows a popup laid out like the map's quest details: objectives with progress, the description, and the rewards as item cards with XP and money. It uses the game's parchment and follows your Quest Text Contrast setting (Options, Accessibility)."
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "Reward items moved from their own line under each quest into the popup. Hover an item for the game's tooltip with the Equipped compare; shift-click to link it."
+
+[[release.change]]
+area = "Settings"
+kind = "new"
+text = "Quest popups stay open like the website's: click the quest, or rest on it for the time set in Options, Windows (1 second unless you change it; Only when I click turns the timer off). Escape, its X or a click elsewhere closes it."
 
 [[release]]
 version = "0.4.4"

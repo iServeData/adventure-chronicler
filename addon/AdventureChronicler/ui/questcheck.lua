@@ -35,24 +35,17 @@ U.runSelf = runSelf
 
 local function P() return ns.ui.details end
 
--- Hover popups like the review window's details panel (0.4.2): the quest title shows the game's quest
--- tooltip, each reward item the game's item tooltip; shift-click links either in chat.
-local function hover(btn, show, target)
-  btn:SetScript("OnEnter", function(self) show(self) end)
-  btn:SetScript("OnLeave", function() if P() then P().hideTooltip() end end)
-  btn:SetScript("OnClick", function() if P() and P().shiftDown() then P().link(target) end end)
-end
+local function QP() return ns.ui.questpopup end
 
-local itemsOf = {}   -- row -> its item buttons
-local function itemButton(r, j)
-  itemsOf[r] = itemsOf[r] or {}
-  if itemsOf[r][j] then return itemsOf[r][j] end
-  local b = CreateFrame("Button", nil, r)
-  b.text = W().text(b, "body", 12, W().CREAM)
-  b.text:SetPoint("LEFT", 0, 0)
-  b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
-  itemsOf[r][j] = b
-  return b
+-- The quest title (0.4.5): hovering shows the quest popup, laid out like the map's quest details with
+-- the rewards inside it; a click keeps it open; shift-click links the quest in chat.
+local function questHover(btn, q)
+  btn:SetScript("OnEnter", function(self) QP().hover(self, q) end)
+  btn:SetScript("OnLeave", nil)   -- the popup closes itself once the pointer is off both
+  btn:SetScript("OnClick", function(self)
+    if P() and P().shiftDown() then P().link({ quest = { quest_id = q.id, title = q.title } }) return end
+    QP().click(self, q)
+  end)
 end
 
 local function row(i)
@@ -64,7 +57,6 @@ local function row(i)
   r.title = W().text(r.head, "body", 13, W().GOLD)
   r.title:SetPoint("LEFT", 0, 0)
   r.title:SetJustifyH("LEFT"); r.title:SetWordWrap(false)
-  r.rewardLabel = W().text(r, "body", 11, W().MUTED)
   r.who = W().text(r, "body", 12, W().CREAM)
   r.who:SetJustifyH("LEFT")
   -- Share (0.4.4): the quest log's own Share, from here. The game offers it to each member to accept.
@@ -113,51 +105,6 @@ local function countsText(list, members)
   return table.concat(lines, "\n")
 end
 
-local function itemText(it)
-  local q = it.item_id and ns.ui.review and ns.ui.review.qualityOf and ns.ui.review.qualityOf(it.item_id)
-  local hex = q and ns.options and ns.options.QUALITY_COLOUR[q] or "f2e6c9"
-  local name = it.name or ("item " .. tostring(it.item_id))
-  return "|cff" .. hex .. "[" .. esc(name) .. "]|r" .. ((it.count or 1) > 1 and (" x" .. it.count) or "")
-end
-
--- Lays the reward items out left to right under the title, wrapping to a new line when full.
--- Returns the height used.
-local function layoutRewards(r, rewards, top)
-  for _, b in pairs(itemsOf[r] or {}) do b:Hide() end
-  r.rewardLabel:Hide()
-  if not rewards or #rewards == 0 then return 0 end
-  local width = (tonumber(body:GetWidth()) or 490) - 10   -- rows sit 10 in, under their zone
-  local choice = false
-  for _, it in ipairs(rewards) do if it.kind == "choice" then choice = true end end
-  r.rewardLabel:ClearAllPoints()
-  r.rewardLabel:SetPoint("TOPLEFT", 0, -top)
-  r.rewardLabel:SetText(choice and "Choose one:" or "Rewards:")
-  r.rewardLabel:Show()
-  local x = (tonumber(r.rewardLabel:GetStringWidth()) or 70) + 8
-  local y, LINE = 0, 16
-  for j, it in ipairs(rewards) do
-    if j > 1 and it.kind == "reward" and rewards[j - 1].kind == "choice" then
-      -- After the choices, the items every finisher gets.
-      local b = itemButton(r, j + 100)
-      b.text:SetText("|cffa89880and|r")
-      b:SetScript("OnEnter", nil); b:SetScript("OnLeave", nil); b:SetScript("OnClick", nil)
-      local w = (tonumber(b.text:GetStringWidth()) or 24) + 8
-      if x + w > width then x, y = 0, y + LINE end
-      b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -(top + y)); b:SetSize(w, LINE); b:Show()
-      x = x + w
-    end
-    local b = itemButton(r, j)
-    b.text:SetText(itemText(it))
-    local w = (tonumber(b.text:GetStringWidth()) or 100) + 10
-    if x + w > width and x > 0 then x, y = 0, y + LINE end
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -(top + y)); b:SetSize(w, LINE)
-    hover(b, function(self) P().showItem(self, it) end, { item = it })
-    b:Show()
-    x = x + w
-  end
-  return y + LINE + 2
-end
-
 local function refresh()
   if not f or not f:IsShown() then return end
   local api = App().ctx.api
@@ -194,12 +141,10 @@ local function refresh()
         r.questId, r.questTitle = q.id, q.title
         r.title:SetText(esc(q.title) .. "  |cffa89880" .. q.id .. "|r")
         r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4))
-        local quest = { quest_id = q.id, title = q.title }
-        hover(r.head, function(self) P().showQuest(self, quest) end, { quest = quest })
+        questHover(r.head, q)
         r.canShare = channel ~= nil and q.pushable == true
         r.shareBtn:SetShown(r.canShare)
         local top = 21
-        top = top + layoutRewards(r, q.rewards, top)
         local bits = {}
         for _, m in ipairs(q.members) do
           bits[#bits + 1] = "|cff" .. COLOUR[m.status] .. esc(m.name) .. ": " .. QC().LABEL[m.status] .. "|r"
@@ -315,6 +260,7 @@ local function build()
   local close = W().button(f, "Close", 80, function() f:Hide() end)
   close:SetPoint("BOTTOMRIGHT", -18, 14)
   f:HookScript("OnShow", refresh)
+  f:HookScript("OnHide", function() if QP() then QP().close() end end)
 end
 
 function U.open(query)
@@ -341,18 +287,12 @@ function U.shareShown()
   return out
 end
 
--- For the load test: each shown row's title, reward texts and whether they have hover popups.
+-- For the load test: each shown row's title and whether it opens the quest popup.
 function U.shown()
   local out = {}
   for _, r in ipairs(rows) do
     if r:IsShown() ~= false and r.title:GetText() then
-      local items = {}
-      for j, b in pairs(itemsOf[r] or {}) do
-        if j < 100 and b:IsShown() ~= false and b.text:GetText() then
-          items[#items + 1] = { text = b.text:GetText(), hover = b:GetScript("OnEnter") ~= nil }
-        end
-      end
-      out[#out + 1] = { title = r.title:GetText(), hover = r.head:GetScript("OnEnter") ~= nil, items = items }
+      out[#out + 1] = { title = r.title:GetText(), hover = r.head:GetScript("OnEnter") ~= nil, head = r.head }
     end
   end
   return out

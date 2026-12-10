@@ -30,6 +30,12 @@ local function qualityChoices()
   return out
 end
 
+local function holdChoices()
+  local out = {}
+  for _, v in ipairs(ns.options.HOLD_CHOICES) do out[#out + 1] = { v, ns.options.holdChoiceLabel(v) } end
+  return out
+end
+
 local function optionRow(i)
   if rows[i] then return rows[i] end
   local r = CreateFrame("Frame", nil, opt.body)
@@ -54,6 +60,10 @@ local function optionRow(i)
     if r.key then App().settings[r.key] = v; App().refresh() end
   end)
   r.choice:SetPoint("RIGHT", -2, 0)
+  r.hold = W().choice(r, 170, holdChoices(), function(v)
+    if r.key then App().settings[r.key] = v; App().refresh() end
+  end)
+  r.hold:SetPoint("RIGHT", -2, 0)
   rows[i] = r
   return r
 end
@@ -66,9 +76,10 @@ local function showOptions(list, heading, note)
     r.key = o.key
     r.label:SetText(T.search ~= "" and (o.cat .. ": " .. o.label) or o.label)
     r.help:SetText(o.help or "")
-    local quality = o.kind == "quality"
-    r.check:SetShown(not quality); r.choice:SetShown(quality)
+    local quality, hold = o.kind == "quality", o.kind == "hold"
+    r.check:SetShown(not quality and not hold); r.choice:SetShown(quality); r.hold:SetShown(hold)
     if quality then r.choice:SetValue(tonumber(App().settings[o.key]) or 0); r.choice.menu:Hide()
+    elseif hold then r.hold:SetValue(ns.options.holdSeconds(App().settings[o.key])); r.hold.menu:Hide()
     else r.check:SetChecked(App().settings[o.key] == true) end
     r:Show()
   end

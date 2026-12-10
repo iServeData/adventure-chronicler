@@ -38,6 +38,7 @@ QC.LABEL = { done = "Done", in_log = "Has it", not_done = "Not done", no_addon =
 function QC.reset()
   QC.answers, QC.allowed, QC.lastAsk, QC.asked, QC.askNo, QC.roster = {}, {}, {}, nil, 0, {}
   QC.rewardCache = {}
+  QC.detailCache = {}
 end
 
 -- ---------------------------------------------------------------- the game's functions
@@ -308,6 +309,72 @@ function QC.rewards(api, id, index)
   return items
 end
 
+-- ---------------------------------------------------------------- quest details (0.4.5)
+
+-- What the quest popup shows for a quest in your log, like the map's quest details: objectives with
+-- progress, the description, the reward items, XP and money. Only for showing; nothing here is saved
+-- or recorded. The texts are read once per quest per session (they don't change); objectives are
+-- read each time so progress is current.
+QC.detailCache = {}
+
+local function textOf(api, id, index)
+  local c = QC.detailCache[id]
+  if c then return c end
+  local Q = ns.capture and ns.capture.quests
+  c = {}
+  if Q and Q.selectAndRead and api.GetQuestLogQuestText
+     and ((api.C_QuestLog and api.C_QuestLog.SetSelectedQuest) or api.SelectQuestLogEntry) then
+    Q.busy = true
+    local ok, desc, summary = Q.selectAndRead(api, index, id)
+    Q.busy = false
+    if ok then
+      c.description = type(desc) == "string" and desc ~= "" and desc or nil
+      c.summary = type(summary) == "string" and summary ~= "" and summary or nil
+    end
+  end
+  QC.detailCache[id] = c
+  return c
+end
+
+function QC.details(api, id, index, title)
+  if not id then return nil end
+  local t = textOf(api, id, index)
+  local Q = ns.capture and ns.capture.quests
+  local okO, objectives = pcall(function() return Q and Q.readObjectives(api, index, id) or {} end)
+  local function num(f)
+    if not f then return 0 end
+    local ok, v = pcall(f, id)
+    return ok and tonumber(v) or 0
+  end
+  local items = QC.rewards(api, id, index)
+  local choices, always = {}, {}
+  for _, it in ipairs(items) do
+    if it.kind == "choice" then choices[#choices + 1] = it else always[#always + 1] = it end
+  end
+  return { id = id, title = title, summary = t.summary, description = t.description,
+           objectives = okO and objectives or {}, choices = choices, always = always,
+           xp = num(api.GetQuestLogRewardXP), money = num(api.GetQuestLogRewardMoney) }
+end
+
+-- "1g 20s 5c" for copper, when the game's coin icons aren't available.
+function QC.moneyText(copper)
+  copper = math.floor(tonumber(copper) or 0)
+  if copper <= 0 then return "" end
+  local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+  local out = {}
+  if g > 0 then out[#out + 1] = g .. "g" end
+  if s > 0 then out[#out + 1] = s .. "s" end
+  if c > 0 then out[#out + 1] = c .. "c" end
+  return table.concat(out, " ")
+end
+
+-- "4,050"
+function QC.thousands(n)
+  local s = tostring(math.floor(tonumber(n) or 0))
+  local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+  return (out:gsub("^,", ""))
+end
+
 -- Sends one message. Returns true, or false and the game's reason (0.4.3: the result was ignored before).
 QC.SEND_RESULT = { [1] = "invalid_prefix", [2] = "invalid_message", [3] = "throttle", [4] = "invalid_chat_type",
                    [5] = "not_in_group", [9] = "general_error", [11] = "lockdown" }
@@ -534,7 +601,8 @@ function QC.rows(api)
   local out = {}
   for _, id in ipairs(order) do
     local row = { id = id, title = log[id] ~= "" and log[id] or ("Quest " .. id), members = {}, share = {},
-                  rewards = QC.rewards(api, id, index[id]), zone = zones[id], pushable = QC.pushable(api, id) }
+                  rewards = QC.rewards(api, id, index[id]), index = index[id], zone = zones[id],
+                  pushable = QC.pushable(api, id) }
     for _, m in ipairs(members) do
       local st = QC.answers[m] and QC.answers[m][id] or (QC.answers[m] and "not_answered") or "no_addon"
       if st == "not_answered" then st = "no_addon" end

@@ -5,12 +5,18 @@ ns = ns or {}
 
 ns.CHANGELOG = {
   { version = "0.4.5", date = "2026-12-10", status = "prototype, unreleased",
-    title = "Recorder links fit the window, full text on hover",
+    title = "Quest popups like the map, Recorder fits",
     changes = {
       { kind = "Fixed", area = "Recorder",
         text = "While recording, Pause, Bookmark, Review, Quests and Settings no longer run past the window's edges: when they don't fit on one row, Pause and Bookmark get a row of their own." },
       { kind = "New", area = "Recorder",
         text = "A recent entry or session title too long for the window ends in \"...\"; hover it to see the whole text in a small popup." },
+      { kind = "New", area = "Quests",
+        text = "Hovering a quest in Quest check shows a popup laid out like the map's quest details: objectives with progress, the description, and the rewards as item cards with XP and money. It uses the game's parchment and follows your Quest Text Contrast setting (Options, Accessibility)." },
+      { kind = "Improved", area = "Quests",
+        text = "Reward items moved from their own line under each quest into the popup. Hover an item for the game's tooltip with the Equipped compare; shift-click to link it." },
+      { kind = "New", area = "Settings",
+        text = "Quest popups stay open like the website's: click the quest, or rest on it for the time set in Options, Windows (1 second unless you change it; Only when I click turns the timer off). Escape, its X or a click elsewhere closes it." },
     },
   },
   { version = "0.4.4", date = "2026-12-09", status = "prototype, unreleased",

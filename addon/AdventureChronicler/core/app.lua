@@ -30,6 +30,7 @@ App.DEFAULT_SETTINGS = {
   last_seen_version = "",       -- the version What's new last opened for ("" = a fresh install: not shown)
   party_quest_answers = true,   -- answer a party member's Quest check (done / in my log / not done only)
   party_quest_ask_first = true, -- ask me once per party member per login before answering them
+  popup_hold_seconds = 1,       -- a quest popup stays open after the pointer rests on it this long (0 = click only)
 }
 
 App.RETIRED_SETTINGS = { "show_indicator", "indicator_minimized" }
