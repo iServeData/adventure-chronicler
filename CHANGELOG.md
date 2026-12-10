@@ -2,6 +2,10 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.7 · 2026-12-10 · The game's own parchment (prototype, unreleased)
+
+- **Improved** (Windows): What's new, the session titles, Export and the text boxes use the game's own parchment and ink for your Quest Text Contrast setting, so they match the quest log and the quest popup. Where the game has no parchment art, the add-on's own stays.
+
 ## 0.4.6 · 2026-12-10 · Parchment follows Quest Text Contrast (prototype, unreleased)
 
 - **Fixed** (Quests): Reward items in the quest popup sit on a dark plate, like the game's own quest rewards, so their names are easy to read on the parchment.

@@ -4,6 +4,13 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.4.7", date = "2026-12-10", status = "prototype, unreleased",
+    title = "The game's own parchment",
+    changes = {
+      { kind = "Improved", area = "Windows",
+        text = "What's new, the session titles, Export and the text boxes use the game's own parchment and ink for your Quest Text Contrast setting, so they match the quest log and the quest popup. Where the game has no parchment art, the add-on's own stays." },
+    },
+  },
   { version = "0.4.6", date = "2026-12-10", status = "prototype, unreleased",
     title = "Parchment follows Quest Text Contrast",
     changes = {

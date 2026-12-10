@@ -205,7 +205,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.6", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.4.7", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -280,6 +280,11 @@ describe("addon load (stubbed)", function()
       assert.same(Wd.INK, Wd.paperInk("text", { mode = 0 }))
       assert.is_true(Wd.paperInk("title", { mode = 4, light = true })[1] > 0.9)
       assert.is_true(#Wd.papers > 0 and #Wd.inks > 0)
+      -- 0.4.7: with the game's parchment art, its ink too, so the windows match the quest log.
+      local gameLook = { mode = 0, light = false, atlas = "Fixture-Parchment", text = { 0.1, 0.2, 0.3 },
+                         title = { 0.4, 0.5, 0.6 } }
+      assert.same({ 0.1, 0.2, 0.3 }, Wd.paperInk("text", gameLook))
+      assert.same({ 0.4, 0.5, 0.6 }, Wd.paperInk("title", gameLook))
       assert.equal(4, Wd.repaintPaper and (function()
         _G.C_CVar = { GetCVar = function() return "4" end }
         local l = Wd.repaintPaper(); _G.C_CVar = nil; return l.mode end)())
@@ -364,7 +369,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.6", ns.ui.whatsnew.current().version)
+      assert.equal("0.4.7", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

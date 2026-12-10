@@ -78,7 +78,8 @@ end
 
 -- ---------------------------------------------------------- parchment and Quest Text Contrast
 -- Every parchment area follows the game's Quest Text Contrast setting (Options, Accessibility), like the
--- quest popup (0.4.6). Default keeps the add-on's parchment; Brown, White and Grey use that colour with
+-- quest popup (0.4.6), on the game's own parchment art and ink where it has one (0.4.7). Without the
+-- art, Default keeps the add-on's parchment; Brown, White and Grey use that colour with
 -- dark ink; Black is a dark panel with pale text and a gold title. Clients without the setting stay on
 -- Default. Changing the setting repaints the open windows.
 W.PAPER_INK = {
@@ -109,12 +110,23 @@ end
 
 -- The colour for a role ("text", "title" or "mark") on the current parchment.
 function W.paperInk(role, look)
+  look = look or W.paperLook()
+  -- With the game's parchment, the game's ink for it too (0.4.7).
+  if look.atlas and look.text then
+    if role == "title" and look.title then return look.title end
+    return look.text
+  end
   local set = W.PAPER_INK[W.paperInkSet(look)]
   return set[role] or set.text
 end
 
 local function paintPaper(p, look)
-  if (tonumber(look.mode) or 0) == 0 and not look.light then
+  -- The game's own parchment for this setting, when it has one (0.4.7), so the windows match its quest
+  -- log and the quest popup. Without it: the add-on's parchment on Default, the setting's colour otherwise.
+  if look.atlas and p.bg.SetAtlas and pcall(p.bg.SetAtlas, p.bg, look.atlas) then
+    if p.bg.SetVertexColor then p.bg:SetVertexColor(1, 1, 1, 1) end
+    p.grain:Hide()
+  elseif (tonumber(look.mode) or 0) == 0 and not look.light then
     p.bg:SetTexture(W.media("parchment"))
     if p.bg.SetVertexColor then p.bg:SetVertexColor(1, 1, 1, 1) end
     p.grain:Hide()
