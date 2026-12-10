@@ -5,10 +5,12 @@ ns = ns or {}
 
 ns.CHANGELOG = {
   { version = "0.4.6", date = "2026-12-10", status = "prototype, unreleased",
-    title = "Reward items easier to read",
+    title = "Reward items easier to read, Options rows fit",
     changes = {
       { kind = "Fixed", area = "Quests",
         text = "Reward items in the quest popup sit on a dark plate, like the game's own quest rewards, so their names are easy to read on the parchment." },
+      { kind = "Fixed", area = "Settings",
+        text = "In Options, a setting whose name or explanation takes two lines no longer runs into the one below it." },
     },
   },
   { version = "0.4.5", date = "2026-12-10", status = "prototype, unreleased",

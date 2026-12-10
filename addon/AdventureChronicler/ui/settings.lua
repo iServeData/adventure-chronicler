@@ -71,6 +71,7 @@ end
 local function showOptions(list, heading, note)
   opt.heading:SetText(heading)
   for _, r in ipairs(rows) do r:Hide() end
+  local y = 0
   for i, o in ipairs(list) do
     local r = optionRow(i)
     r.key = o.key
@@ -81,6 +82,15 @@ local function showOptions(list, heading, note)
     if quality then r.choice:SetValue(tonumber(App().settings[o.key]) or 0); r.choice.menu:Hide()
     elseif hold then r.hold:SetValue(ns.options.holdSeconds(App().settings[o.key])); r.hold.menu:Hide()
     else r.check:SetChecked(App().settings[o.key] == true) end
+    -- Each row is as tall as its text (0.4.6): a label or explanation that wraps no longer runs into
+    -- the next setting.
+    local lh = tonumber(r.label:GetStringHeight()) or 16
+    local hh = (o.help and o.help ~= "") and ((tonumber(r.help:GetStringHeight()) or 13) + 3) or 0
+    local h = math.max(ROW_H - 4, lh + hh + 6)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", opt.body, "RIGHT", 0, 0)
+    r:SetHeight(h)
+    y = y + h + 6
     r:Show()
   end
   opt.empty:SetShown(#list == 0)

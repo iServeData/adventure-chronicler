@@ -34,8 +34,8 @@ O.LIST = {
   { cat = "Recording", key = "record_quest_text", label = "Keep the quest giver's full text",
     help = "Objectives are always kept." },
   { cat = "Windows", key = "indicator_buttons", label = "Show the small buttons on the mini recorder" },
-  { cat = "Windows", key = "popup_hold_seconds", kind = "hold", label = "Keep a quest popup open after resting on it",
-    help = "Clicking a quest always keeps its popup open. Escape, its X or a click elsewhere closes it." },
+  { cat = "Windows", key = "popup_hold_seconds", kind = "hold", label = "Keep quest popups open after",
+    help = "Or click the quest. Escape, X or a click elsewhere closes it." },
   { cat = "Windows", key = "whats_new_on_update", label = "Show What's new once after an update",
     help = "Help, What's new opens it any time." },
 }
