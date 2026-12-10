@@ -2,6 +2,10 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.5 · 2026-12-10 · Recorder links fit the window (prototype, unreleased)
+
+- **Fixed** (Recorder): While recording, Pause, Bookmark, Review, Quests and Settings no longer run past the window's edges: when they don't fit on one row, Pause and Bookmark get a row of their own.
+
 ## 0.4.4 · 2026-12-09 · Party quests by zone, with counts and Share (prototype, unreleased)
 
 - **Improved** (Quests): Party quests groups your quests under the same zone headings as your quest log, each with how many quests it has and how many you could share. Click a heading to fold it.

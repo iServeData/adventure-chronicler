@@ -164,8 +164,8 @@ local function build()
   for i = 1, 4 do
     links["sep" .. i] = W.text(f, "body", 12, W.MUTED); links["sep" .. i]:SetText("·")
   end
-  -- Pause · Bookmark · Review · Quests · Settings, centred as a row; with no session, Review · Quests ·
-  -- Settings. R.layoutLinks places them.
+  -- Pause · Bookmark · Review · Quests · Settings, centred as a row (two rows when that doesn't fit); with
+  -- no session, Review · Quests · Settings. R.layoutLinks places them.
 
   -- Footer between two short rules.
   footer = W.text(f, "body", 11, W.MUTED)
@@ -204,23 +204,45 @@ function R.linkRow(open)
   return row
 end
 
+-- The rows the links take: one row when it fits inside the window; otherwise (larger game fonts or UI
+-- scale) the session actions on one row and Review · Quests · Settings below, each centred.
+-- widthOf(key) is a shown link's width, room the space between the window's inner edges.
+function R.linkLines(open, widthOf, room)
+  local function rowWidth(row)
+    local t = 4 * (#row - 1)
+    for _, k in ipairs(row) do t = t + widthOf(k) end
+    return t
+  end
+  local one = R.linkRow(open)
+  if not open or rowWidth(one) <= room then return { one } end
+  return { { "pause", "sep1", "mark" }, { "review", "sep2", "quests", "sep3", "settings" } }
+end
+
+R.LINK_ROW_Y = { { 44 }, { 52, 32 } }      -- bottom offsets for one row, and for two rows
+
 function R.layoutLinks(open)
-  local row, shown, total = R.linkRow(open), {}, 0
-  for _, k in ipairs(row) do shown[k] = true end
-  for k, w in pairs(links) do w:SetShown(shown[k] == true) end
   local function width(w)
     return tonumber(w.GetStringWidth and w:GetStringWidth() or w:GetWidth()) or 0
   end
-  for _, k in ipairs(row) do total = total + width(links[k]) end
-  total = total + 4 * (#row - 1)
-  local prev
-  for _, k in ipairs(row) do
-    local w = links[k]
-    w:ClearAllPoints()
-    if prev then w:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-    else w:SetPoint("BOTTOMLEFT", f, "BOTTOM", -total / 2, 44) end
-    prev = w
+  local room = (tonumber(f:GetWidth()) or WIDTH) - 40
+  local lines = R.linkLines(open, function(k) return width(links[k]) end, room)
+  local shown = {}
+  for _, row in ipairs(lines) do for _, k in ipairs(row) do shown[k] = true end end
+  for k, w in pairs(links) do w:SetShown(shown[k] == true) end
+  local ys = R.LINK_ROW_Y[#lines]
+  for i, row in ipairs(lines) do
+    local total = 4 * (#row - 1)
+    for _, k in ipairs(row) do total = total + width(links[k]) end
+    local prev
+    for _, k in ipairs(row) do
+      local w = links[k]
+      w:ClearAllPoints()
+      if prev then w:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+      else w:SetPoint("BOTTOMLEFT", f, "BOTTOM", -total / 2, ys[i]) end
+      prev = w
+    end
   end
+  R.lines = #lines
 end
 
 function R.refresh()
