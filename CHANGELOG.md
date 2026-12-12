@@ -2,6 +2,10 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.4 · 2026-12-12 · Quest tracker: party in the game's party-frame order (prototype, unreleased)
+
+- **Improved** (Quests): The tracker lists your party in the same order as the game's party frames, top to bottom, so the dots, their names on hover and the names line read the same way as the frames.
+
 ## 0.6.3 · 2026-12-12 · Quest tracker: the game's turn-in mark and a closer right edge (prototype, unreleased)
 
 - **New** (Quests): A finished quest shows the game's gold turn-in mark before its title, and its objectives fold into Ready to turn in, as the game's tracker does.

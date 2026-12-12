@@ -114,6 +114,15 @@ describe("Quest tracker", function()
     assert.are.equal("Fixturea done, Fixtureb no answer", T.partyLine(rows[1]):gsub("%s+$", ""))
   end)
 
+  it("lists the party in party-frame order, not A to Z (0.6.4)", function()
+    local api = game()
+    api.group = { "Fixturec", "Fixturea", "Fixtureb" }
+    local rows = T.rows(api)
+    local names = {}
+    for _, m in ipairs(rows[1].members) do names[#names + 1] = m.name end
+    assert.are.same({ "Fixturec", "Fixturea", "Fixtureb" }, names)
+  end)
+
   it("background strength keeps to its choices", function()
     assert.are.equal(60, T.alpha(nil))
     assert.are.equal(40, T.alpha(40))

@@ -124,8 +124,19 @@ function T.rows(api)
     local ok, out = pcall(ns.capture.quests.readLog, api)
     if ok and type(out) == "table" then log = out end
   end
+  -- The party in the game's party-frame order (party1 at the top), not A to Z, so the dots, names and
+  -- tooltip read the same way down as the frames on the left (0.6.4).
+  local units = QC().units(api) or {}
+  local function slot(name) return T.position(units[name]) or 99 end
   local out = {}
   for _, q in ipairs(list) do
+    if type(q.members) == "table" then
+      table.sort(q.members, function(a, b)
+        local x, y = slot(a.name), slot(b.name)
+        if x ~= y then return x < y end
+        return tostring(a.name):lower() < tostring(b.name):lower()
+      end)
+    end
     if T.isWatched(api, q.id, q.index) then
       local l = log[q.id] or {}
       q.level, q.complete, q.objectives = l.level, l.complete == true, l.objectives or {}

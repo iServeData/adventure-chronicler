@@ -142,5 +142,6 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 112 | 0.6.3: finish a tracked quest's objectives | The gold "?" appears before its title and the objectives become Ready to turn in |
 | 113 | A tracked quest with nothing to do but talk to someone | It shows the "?" and Ready to turn in once the game says it's ready |
 | 114 | Few tracked quests, then enough to scroll | Without scrolling the right edge matches the left; with scrolling the bar has its room |
+| 115 | 0.6.4: in a party, hover a quest's dots | Dots and names go in the same order as the party frames, top to bottom |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

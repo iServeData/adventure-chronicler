@@ -4,6 +4,13 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.4", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest tracker: party in the game's party-frame order",
+    changes = {
+      { kind = "Improved", area = "Quests",
+        text = "The tracker lists your party in the same order as the game's party frames, top to bottom, so the dots, their names on hover and the names line read the same way as the frames." },
+    },
+  },
   { version = "0.6.3", date = "2026-12-12", status = "prototype, unreleased",
     title = "Quest tracker: the game's turn-in mark and a closer right edge",
     changes = {
