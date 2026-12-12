@@ -2,7 +2,7 @@
 ## Title: Adventure Chronicler
 ## Notes: Records your own adventures when you choose, so you can turn them into a story. Provisional name.
 ## Author: Adventure Chronicler contributors
-## Version: 0.5.0
+## Version: 0.6.0
 ## SavedVariables: AdventureChroniclerDB
 ## SavedVariablesPerCharacter: AdventureChroniclerCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
@@ -19,6 +19,7 @@ core\reviewfilter.lua
 core\details.lua
 core\changelog_data.lua
 core\questcheck.lua
+core\tracker.lua
 export\json.lua
 export\crc32.lua
 export\export.lua
@@ -45,6 +46,7 @@ ui\questcheck.lua
 ui\questpopup.lua
 ui\partyprompt.lua
 ui\sharedquests.lua
+ui\tracker.lua
 ui\recorder.lua
 slash.lua
 init.lua

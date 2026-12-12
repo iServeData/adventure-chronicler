@@ -30,6 +30,9 @@ or a Markdown, text or HTML file.
   messages, and members who run the add-on answer done, in their log or not done. That's the only thing it
   ever sends, only when someone presses the button, and answers are never saved. See
   [docs/privacy.md](docs/privacy.md).
+- Quest tracker (0.6.0, off unless you turn it on in Settings, Quest tracker): takes the game's tracker's
+  place, see-through like it, with your party's Quest check answers and Share under each quest and an optional
+  background. Track in Quest check adds a quest to the game's watch list or takes it off. Nothing extra is sent.
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.

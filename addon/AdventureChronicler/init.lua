@@ -23,6 +23,11 @@ pcall(frame.RegisterEvent, frame, "GROUP_ROSTER_UPDATE")
 pcall(frame.RegisterEvent, frame, "UNIT_QUEST_LOG_CHANGED")   -- 0.4.1: a member's quest log changed (Has it)
 pcall(frame.RegisterEvent, frame, "QUEST_DETAIL")     -- 0.5.0: a quest shared from a party member's Share all
 pcall(frame.RegisterEvent, frame, "QUEST_FINISHED")
+-- Quest tracker (0.6.0): redraw when the log or the watch list changes; finish a swap after a fight.
+pcall(frame.RegisterEvent, frame, "QUEST_LOG_UPDATE")
+pcall(frame.RegisterEvent, frame, "QUEST_WATCH_UPDATE")
+pcall(frame.RegisterEvent, frame, "QUEST_WATCH_LIST_CHANGED")
+pcall(frame.RegisterEvent, frame, "PLAYER_REGEN_ENABLED")
 -- pcall: an event this client doesn't have (for example ITEM_DATA_LOAD_RESULT on an older client)
 -- must not stop the others from registering.
 for event in pairs(handlers) do pcall(frame.RegisterEvent, frame, event) end
@@ -34,14 +39,25 @@ frame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "PLAYER_LOGIN" then
     ns.questcheck.register(App.api)
     App.recover()
+    if ns.ui and ns.ui.tracker then pcall(ns.ui.tracker.apply) end   -- 0.6.0, only when turned on
     return
   elseif event == "PLAYER_LOGOUT" then
     App.onLogout()
     return
   end
   if not App.loaded then return end
+  local tracker = ns.ui and ns.ui.tracker
+  if event == "PLAYER_REGEN_ENABLED" then
+    if tracker then pcall(tracker.afterFight) end
+    if not handlers[event] then return end
+  end
+  if event == "QUEST_LOG_UPDATE" or event == "QUEST_WATCH_UPDATE" or event == "QUEST_WATCH_LIST_CHANGED" then
+    if tracker then pcall(tracker.refresh) end
+    if not handlers[event] then return end
+  end
   if event == "UNIT_QUEST_LOG_CHANGED" then
     if ns.ui and ns.ui.questcheck and ns.ui.questcheck.refresh then pcall(ns.ui.questcheck.refresh) end
+    if tracker then pcall(tracker.refresh) end
     return
   end
   if event == "CHAT_MSG_ADDON" or event == "GROUP_ROSTER_UPDATE" then

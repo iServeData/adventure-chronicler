@@ -2,6 +2,12 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.0 · 2026-12-12 · Quest tracker with party answers, and Track in Quest check (prototype, unreleased)
+
+- **New** (Quests): An optional quest tracker, off unless you turn it on in Settings, Quest tracker. It takes the game's tracker's place, see-through like the game's, and adds your party's Quest check answers and Share under each quest. Hovering a quest shows the parchment quest popup. Turning it off brings the game's tracker back.
+- **New** (Quests): Settings, Quest tracker can put a background behind it, from 20% to solid, and turn the party line or Share off.
+- **New** (Quests): Quest check has Track on each quest. It adds the quest to the game's watch list or takes it off, so it shows in either tracker. The game's limit on tracked quests still applies.
+
 ## 0.5.0 · 2026-12-12 · Share only where it helps, Share all, and Quests on the mini recorder (prototype, unreleased)
 
 - **Improved** (Quests): Quest check shows Share only when you're in a group and someone might still take the quest. It goes away once everyone who answered has done it or already has it. A quest the game won't let you share now says so.

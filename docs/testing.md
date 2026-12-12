@@ -117,4 +117,11 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 88 | Mini recorder while recording | Two rows of buttons; Quests opens Quest check, Settings opens Settings |
 | 89 | Party with an account on an older test version, press Ask my party on the newer one | The older one gets one chat line saying a newer version is out, with the add-on page |
 
+| 90 | 0.6.0: Settings, Quest tracker, turn on Use Adventure Chronicler's quest tracker | The game's tracker goes away; ours shows the same watched quests in the same place, see-through, with objectives. Note the game's tracker frame name on WoW Forever if it stays |
+| 91 | Quest check, press Track on a quest, then Tracked | It shows in both trackers, then leaves both. With the game's limit reached it says so |
+| 92 | Turn on Show a background behind it and try each Background strength | A dark background at 20% to solid |
+| 93 | In a party after Ask my party | Each tracked quest has a party line (done, has it, not done, no answer) and Share where it helps |
+| 94 | Hover and click a tracked quest's title | The parchment quest popup, as in Quest check |
+| 95 | Turn the tracker off, including during a fight | The game's tracker comes back (after the fight if it was locked) |
+
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

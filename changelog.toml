@@ -8,6 +8,27 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.6.0"
+date = "2026-12-12"
+status = "prototype"
+title = "Quest tracker with party answers, and Track in Quest check"
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "An optional quest tracker, off unless you turn it on in Settings, Quest tracker. It takes the game's tracker's place, see-through like the game's, and adds your party's Quest check answers and Share under each quest. Hovering a quest shows the parchment quest popup. Turning it off brings the game's tracker back."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Settings, Quest tracker can put a background behind it, from 20% to solid, and turn the party line or Share off."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Quest check has Track on each quest. It adds the quest to the game's watch list or takes it off, so it shows in either tracker. The game's limit on tracked quests still applies."
+
+[[release]]
 version = "0.5.0"
 date = "2026-12-12"
 status = "prototype"

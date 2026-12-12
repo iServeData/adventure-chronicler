@@ -66,6 +66,12 @@ Before you copy it, the export dialog says whether your name is included.
 - Your add-on version number (0.5.0) goes along with an Ask my party or an answer, so a party member on an
   older version gets one chat line saying a newer one is out. Nothing is downloaded or changed for you.
 
+## Quest tracker
+
+The quest tracker (0.6.0) is off unless you turn it on. It reads your own quest log and the game's watch list,
+and shows the party answers Quest check already has. It sends nothing and saves nothing beyond its settings.
+Track and Untrack change the game's watch list, the same as shift-clicking a quest in the game's log.
+
 ## Report a problem
 
 `/ac report` builds a short text for you to copy and paste yourself: the add-on and game versions, whether a

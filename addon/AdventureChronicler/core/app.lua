@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.5.0"
+App.VERSION = "0.6.0"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -32,6 +32,11 @@ App.DEFAULT_SETTINGS = {
   party_quest_ask_first = true, -- ask me once per party member per login before answering them
   party_share_notice = true,    -- 0.5.0: show a notice when a party member is about to share several quests
   popup_hold_seconds = 1,       -- a quest popup stays open after the pointer rests on it this long (0 = click only)
+  tracker_enabled = false,      -- 0.6.0: our quest tracker in place of the game's (off unless turned on)
+  tracker_background = false,   -- a background behind it (the game's is see-through)
+  tracker_bg_alpha = 60,        -- that background's strength, percent
+  tracker_party = true,         -- party answers under each tracked quest
+  tracker_share = true,         -- Share on tracked quests where it helps
 }
 
 App.RETIRED_SETTINGS = { "show_indicator", "indicator_minimized" }
@@ -183,6 +188,7 @@ function App.refresh()
   if ns.ui and ns.ui.review and ns.ui.review.refresh then ns.ui.review.refresh() end
   if ns.ui and ns.ui.recorder and ns.ui.recorder.refresh then ns.ui.recorder.refresh() end
   if ns.ui and ns.ui.settings and ns.ui.settings.refresh then ns.ui.settings.refresh() end
+  if ns.ui and ns.ui.tracker and ns.ui.tracker.apply then ns.ui.tracker.apply() end
 end
 
 -- Capture modules call this. Records only while a session is recording (markers also while paused).
@@ -437,6 +443,7 @@ function App.onAddonMessage(prefix, msg, channel, sender)
     end
   end)
   if (r == "stored" or r == "reply") and ns.ui and ns.ui.questcheck then ns.ui.questcheck.refresh() end
+  if (r == "stored" or r == "reply") and ns.ui and ns.ui.tracker then ns.ui.tracker.refresh() end
   if r == "notice" and ns.ui and ns.ui.sharedquests then ns.ui.sharedquests.notice() end
   if r == "notice_more" and ns.ui and ns.ui.sharedquests then ns.ui.sharedquests.refresh() end
   if r == "newer" then App.tellNewer(QC.newer) end
@@ -488,6 +495,7 @@ end
 function App.onRoster()
   ns.questcheck.onRoster(api)
   if ns.ui and ns.ui.questcheck then ns.ui.questcheck.refresh() end
+  if ns.ui and ns.ui.tracker then ns.ui.tracker.refresh() end
 end
 
 function App.reportProblem()

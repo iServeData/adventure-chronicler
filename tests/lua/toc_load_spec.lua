@@ -141,6 +141,18 @@ describe("addon load (stubbed)", function()
       assert.is_false(_G.AdventureChroniclerDB.settings.include_identity)
       assert.is_false(_G.AdventureChroniclerDB.settings.record_personal_loot)
       assert.is_false(_G.AdventureChroniclerDB.settings.prompt_on_instance)
+      -- The quest tracker (0.6.0): off by default; turning it on hides the game's and draws ours.
+      assert.is_false(_G.AdventureChroniclerDB.settings.tracker_enabled)
+      local gameTracker = stubObject(); gameTracker._shown = true
+      _G.QuestWatchFrame = gameTracker
+      _G.AdventureChroniclerDB.settings.tracker_enabled = true
+      _G.AdventureChroniclerDB.settings.tracker_background = true
+      ns.ui.tracker.apply(); ns.ui.tracker.draw()
+      assert.is_false(gameTracker._shown)
+      _G.AdventureChroniclerDB.settings.tracker_enabled = false
+      ns.ui.tracker.apply()
+      assert.is_true(gameTracker._shown)
+      _G.QuestWatchFrame = nil
       -- A stopped session can be renamed from the review window.
       slash("review")
       ns.ui.review.startRename()
@@ -209,7 +221,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.5.0", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.0", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -468,7 +480,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.5.0", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.0", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

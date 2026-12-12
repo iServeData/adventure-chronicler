@@ -36,6 +36,12 @@ local function holdChoices()
   return out
 end
 
+local function alphaChoices()
+  local out = {}
+  for _, v in ipairs(ns.tracker.ALPHA_CHOICES) do out[#out + 1] = { v, ns.tracker.alphaChoiceLabel(v) } end
+  return out
+end
+
 local function optionRow(i)
   if rows[i] then return rows[i] end
   local r = CreateFrame("Frame", nil, opt.body)
@@ -64,6 +70,10 @@ local function optionRow(i)
     if r.key then App().settings[r.key] = v; App().refresh() end
   end)
   r.hold:SetPoint("RIGHT", -2, 0)
+  r.alpha = W().choice(r, 170, alphaChoices(), function(v)
+    if r.key then App().settings[r.key] = v; App().refresh() end
+  end)
+  r.alpha:SetPoint("RIGHT", -2, 0)
   rows[i] = r
   return r
 end
@@ -77,10 +87,12 @@ local function showOptions(list, heading, note)
     r.key = o.key
     r.label:SetText(T.search ~= "" and (o.cat .. ": " .. o.label) or o.label)
     r.help:SetText(o.help or "")
-    local quality, hold = o.kind == "quality", o.kind == "hold"
-    r.check:SetShown(not quality and not hold); r.choice:SetShown(quality); r.hold:SetShown(hold)
+    local quality, hold, alpha = o.kind == "quality", o.kind == "hold", o.kind == "alpha"
+    r.check:SetShown(not quality and not hold and not alpha); r.choice:SetShown(quality); r.hold:SetShown(hold)
+    r.alpha:SetShown(alpha)
     if quality then r.choice:SetValue(tonumber(App().settings[o.key]) or 0); r.choice.menu:Hide()
     elseif hold then r.hold:SetValue(ns.options.holdSeconds(App().settings[o.key])); r.hold.menu:Hide()
+    elseif alpha then r.alpha:SetValue(ns.tracker.alpha(App().settings[o.key])); r.alpha.menu:Hide()
     else r.check:SetChecked(App().settings[o.key] == true) end
     -- Each row is as tall as its text (0.4.6): a label or explanation that wraps no longer runs into
     -- the next setting.

@@ -66,11 +66,35 @@ local function row(i)
     else App().print(why == "alone" and "Join a party to share." or "This quest can't be shared.") end
   end, "dark", 20)
   r.shareBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+  -- Track (0.6.0): puts the quest on the game's watch list or takes it off; both trackers show it.
+  r.trackBtn = W().button(r, "Track", 72, function() U.track(r) end, "dark", 20)
+  r.trackBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
   rows[i] = r
   return r
 end
 
 local function esc(s) return (tostring(s or ""):gsub("|", "||")) end
+
+local function TR() return ns.tracker end
+
+local function paintTrack(r)
+  local on = TR().isWatched(App().ctx.api, r.questId, r.questIndex) == true
+  r.trackBtn:SetText(on and "Tracked" or "Track")
+  W().restyle(r.trackBtn, on and "gold" or "dark")
+end
+
+function U.track(r)
+  local api = App().ctx.api
+  local now, why = TR().toggle(api, r.questId, r.questIndex)
+  if now == nil then
+    local lim = TR().limit(api)
+    App().print(why == "limit" and ("The game tracks up to " .. lim .. " quests. Untrack one first.")
+      or why == "unsupported" and "This game client doesn't let add-ons change the tracked quests."
+      or "The game didn't change it" .. (lim and (" (it tracks up to " .. lim .. " quests).") or "."))
+  end
+  paintTrack(r)
+  if ns.ui.tracker then ns.ui.tracker.refresh() end
+end
 
 -- A zone heading (0.4.4), like the quest log's: click to fold or unfold its quests.
 local function head(i)
@@ -235,6 +259,12 @@ local function refresh()
         -- Share (0.5.0) only where it can help: in a group, shareable, and someone might still take it.
         r.canShare = channel ~= nil and QC().worthSharing(q)
         r.shareBtn:SetShown(r.canShare)
+        r.questIndex = q.index
+        r.trackBtn:ClearAllPoints()
+        if r.canShare then r.trackBtn:SetPoint("RIGHT", r.shareBtn, "LEFT", -6, 0)
+        else r.trackBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0) end
+        r.trackBtn:SetShown(TR().canTrack(api))
+        paintTrack(r)
         local top = 21
         local bits = {}
         for _, m in ipairs(q.members) do

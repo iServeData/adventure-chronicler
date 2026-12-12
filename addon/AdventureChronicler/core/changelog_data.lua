@@ -4,6 +4,17 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.0", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest tracker with party answers, and Track in Quest check",
+    changes = {
+      { kind = "New", area = "Quests",
+        text = "An optional quest tracker, off unless you turn it on in Settings, Quest tracker. It takes the game's tracker's place, see-through like the game's, and adds your party's Quest check answers and Share under each quest. Hovering a quest shows the parchment quest popup. Turning it off brings the game's tracker back." },
+      { kind = "New", area = "Quests",
+        text = "Settings, Quest tracker can put a background behind it, from 20% to solid, and turn the party line or Share off." },
+      { kind = "New", area = "Quests",
+        text = "Quest check has Track on each quest. It adds the quest to the game's watch list or takes it off, so it shows in either tracker. The game's limit on tracked quests still applies." },
+    },
+  },
   { version = "0.5.0", date = "2026-12-12", status = "prototype, unreleased",
     title = "Share only where it helps, Share all, and Quests on the mini recorder",
     changes = {

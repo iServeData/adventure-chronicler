@@ -7,9 +7,10 @@ ns = ns or {}
 local O = {}
 ns.options = O
 
-O.CATEGORIES = { "Export", "Loot", "Minimap", "Privacy", "Recording", "Windows" }
+O.CATEGORIES = { "Export", "Loot", "Minimap", "Privacy", "Quest tracker", "Recording", "Windows" }
 
--- kind = "check" (default), "quality" (the minimum quality list) or "hold" (seconds before a popup stays).
+-- kind = "check" (default), "quality" (the minimum quality list), "hold" (seconds before a popup stays) or
+-- "alpha" (how strong the quest tracker's background is, 0.6.0).
 O.LIST = {
   { cat = "Export", key = "include_class_level", label = "Put my class and level in exports",
     help = "Not identifying on their own." },
@@ -30,6 +31,15 @@ O.LIST = {
     help = "Once per party member each time you log in." },
   { cat = "Privacy", key = "party_share_notice", label = "Tell me when a party member shares several quests",
     help = "A notice with Review them, to accept or decline them one at a time." },
+  { cat = "Quest tracker", key = "tracker_enabled", label = "Use Adventure Chronicler's quest tracker",
+    help = "Off unless you turn it on. It takes the game's tracker's place, see-through like it; off shows the "
+      .. "game's again." },
+  { cat = "Quest tracker", key = "tracker_background", label = "Show a background behind it" },
+  { cat = "Quest tracker", key = "tracker_bg_alpha", kind = "alpha", label = "Background strength",
+    help = "Only with the background on." },
+  { cat = "Quest tracker", key = "tracker_party", label = "Show my party's answers under each quest",
+    help = "What Quest check already has; nothing extra is sent." },
+  { cat = "Quest tracker", key = "tracker_share", label = "Show Share where it helps" },
   { cat = "Recording", key = "prompt_on_instance", label = "Ask to start when I enter a dungeon or raid",
     help = "It only asks; it never starts on its own." },
   { cat = "Recording", key = "record_pvp", label = "Record battlegrounds and my deaths" },
@@ -44,6 +54,8 @@ O.LIST = {
 
 -- What each category's footnote says.
 O.NOTES = {
+  ["Quest tracker"] = "It shows the quests on the game's watch list. Track in Quest check adds a quest or takes it "
+    .. "off; the game's limit on watched quests still applies.",
   Loot = "These only change what's recorded from now on. Nothing already in your log is removed; use the "
     .. "review window's Filter to hide entries instead. Quality and item type come from the game's own item "
     .. "data on your computer; an item whose type the game doesn't say is kept.",
