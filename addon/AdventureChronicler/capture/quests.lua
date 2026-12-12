@@ -107,12 +107,18 @@ end
 -- GetQuestLogTitle and GetNumQuestLogEntries missing, so accepted quests had just a title); older
 -- clients have only the globals, which stay as the fallback. With the globals, quests under collapsed
 -- headers can't be read.
+-- Complete when any of the game's own answers says so: the log entry's flag, IsComplete or ReadyForTurnIn.
+-- (0.6.3: a log entry can leave its flag false or out, so the other two are asked as well.)
 local function questComplete(api, info, questID)
-  if info.isComplete ~= nil then return info.isComplete == 1 or info.isComplete == true end
-  local f = api.C_QuestLog.IsComplete or api.C_QuestLog.ReadyForTurnIn
-  if not f then return false end
-  local ok, r = pcall(f, questID)
-  return ok and r == true
+  if info.isComplete == 1 or info.isComplete == true then return true end
+  for _, name in ipairs({ "IsComplete", "ReadyForTurnIn" }) do
+    local f = api.C_QuestLog[name]
+    if f then
+      local ok, r = pcall(f, questID)
+      if ok and (r == true or r == 1) then return true end
+    end
+  end
+  return false
 end
 
 local function readLogModern(api)

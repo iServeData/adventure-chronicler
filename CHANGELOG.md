@@ -2,6 +2,12 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.3 · 2026-12-12 · Quest tracker: the game's turn-in mark and a closer right edge (prototype, unreleased)
+
+- **New** (Quests): A finished quest shows the game's gold turn-in mark before its title, and its objectives fold into Ready to turn in, as the game's tracker does.
+- **Fixed** (Quests): Finished quests are recognised when the game says so through any of its own checks, so Ready to turn in shows on WoW Forever too.
+- **Improved** (Quests): The tracker keeps room for its scroll bar only while the list scrolls, so the right edge matches the left.
+
 ## 0.6.2 · 2026-12-12 · Quest tracker: right-click menus, focus, difficulty colours and Professions (prototype, unreleased)
 
 - **New** (Quests): Right-click a tracked quest for the same choices as the game's tracker: Focus, Open quest details, Open on the map, Share with your party, Untrack and Abandon. Abandon opens the game's own confirmation. Right-click a tracked recipe to untrack it. A choice this client doesn't have is left out.

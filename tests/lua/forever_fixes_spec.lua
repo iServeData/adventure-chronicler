@@ -117,6 +117,22 @@ describe("quest log on Forever (C_QuestLog only)", function()
   end)
 end)
 
+describe("finished quests (0.6.3)", function()
+  it("is complete when IsComplete or ReadyForTurnIn says so, even with the log entry's flag false", function()
+    local ns, _, _, api = setup()
+    modernLog(api, { { id = 9301, title = "Fixture Ready" }, { id = 9302, title = "Fixture Turn In" },
+                     { id = 9303, title = "Fixture Open" } })
+    local info = api.C_QuestLog.GetInfo
+    api.C_QuestLog.GetInfo = function(i) local t = info(i); t.isComplete = false; return t end
+    api.C_QuestLog.IsComplete = function(id) return id == 9301 end
+    api.C_QuestLog.ReadyForTurnIn = function(id) return id == 9302 end
+    local log = ns.capture.quests.readLog(api)
+    assert.is_true(log[9301].complete)
+    assert.is_true(log[9302].complete)
+    assert.is_false(log[9303].complete)
+  end)
+end)
+
 describe("objectives that reach the quest log after QUEST_ACCEPTED (0.3.3)", function()
   it("fills in empty fields from the next log updates, without adding entries", function()
     local ns, db, c, api, ctx = setup()

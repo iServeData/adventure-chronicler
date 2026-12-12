@@ -4,6 +4,17 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.3", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest tracker: the game's turn-in mark and a closer right edge",
+    changes = {
+      { kind = "New", area = "Quests",
+        text = "A finished quest shows the game's gold turn-in mark before its title, and its objectives fold into Ready to turn in, as the game's tracker does." },
+      { kind = "Fixed", area = "Quests",
+        text = "Finished quests are recognised when the game says so through any of its own checks, so Ready to turn in shows on WoW Forever too." },
+      { kind = "Improved", area = "Quests",
+        text = "The tracker keeps room for its scroll bar only while the list scrolls, so the right edge matches the left." },
+    },
+  },
   { version = "0.6.2", date = "2026-12-12", status = "prototype, unreleased",
     title = "Quest tracker: right-click menus, focus, difficulty colours and Professions",
     changes = {

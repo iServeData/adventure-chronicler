@@ -9,6 +9,7 @@
 -- usable item buttons like the game's tracker has.
 -- 0.6.2: right-click menus like the game's (Focus, details, map, Share, Untrack, Abandon; Untrack on a
 -- recipe), the focused quest marked, titles in the game's difficulty colours, and "Professions".
+-- 0.6.3: the game's gold turn-in mark on finished quests, and scroll-bar room only while the list scrolls.
 --
 -- Item buttons use the game's secure item button, so the game itself uses the item. The game only lets an
 -- add-on set them up or move them outside a fight: while one is showing in a fight the tracker keeps its
@@ -25,7 +26,9 @@ local rows, recRows, items = {}, {}, {}
 local WIDTH = 250
 local ICON = 16
 local ITEM = 22
-local BAR_ROOM = 12                 -- the scroll bar and a gap, right of the list
+local MARK = 12                     -- room for the turn-in mark before a finished quest's title
+local BAR_ROOM = 12                 -- the scroll bar and a gap, right of the list, only while it scrolls
+local barRoom = 0                   -- the room kept for the scroll bar on this draw (0 or BAR_ROOM)
 local BOTTOM_GAP = 24               -- the list stops this far above the bottom of the screen
 local HEAD = 18                     -- the heading's height
 local DOT, DOT_GAP = 10, 3
@@ -230,6 +233,9 @@ local function row(i)
   r.title = font(r.head, "GameFontNormal", 13, { 1, 0.82, 0 })
   r.title:SetPoint("LEFT", 0, 0); r.title:SetWordWrap(false)
   if r.title.SetNonSpaceWrap then r.title:SetNonSpaceWrap(false) end
+  -- The game's turn-in mark: the gold "?" over a quest giver when a quest is ready, before the title.
+  r.mark = font(r.head, "GameFontNormal", 14, { 1, 0.82, 0 })
+  r.mark:SetPoint("LEFT", 0, 0); r.mark:SetText("?"); r.mark:Hide()
   r.share = iconButton(r, "icon_share", { "Share with your party" }, function()
     local ok, why = QC().share(App().ctx.api, r.questId)
     if ok then App().print("Shared " .. (r.questTitle or "the quest") .. " with your party.")
@@ -510,7 +516,7 @@ local function drawParty(r, q, units, s, y)
 end
 
 -- Redraws now. Called through U.refresh, which waits a moment so a burst of quest events draws once.
-function U.draw()
+function U.draw(again)
   pending = false
   syncGame()
   if not U.on() then
@@ -531,7 +537,7 @@ function U.draw()
   local recipes = (U.gameState == "parts") and {} or T().recipes(api)
   U.recipeCount = #T().recipes(api)
   local P = pad()
-  local CW = WIDTH - 2 * P - BAR_ROOM
+  local CW = WIDTH - 2 * P - barRoom
   local folded = s.tracker_collapsed == true
   local answered = T().anyAnswered(list)
   -- The heading: Quests N, Ask my party while no one has answered, and the fold button.
@@ -574,7 +580,10 @@ function U.draw()
     r.band:SetShown(isFocus); r.edge:SetShown(isFocus)
     -- The title stops before the icons and ends in "..." when it's longer; hover shows the quest popup.
     local tw = CW - x
-    r.title:SetWidth(tw)
+    local markW = q.complete and MARK or 0
+    r.mark:SetShown(q.complete == true)
+    r.title:ClearAllPoints(); r.title:SetPoint("LEFT", markW, 0)
+    r.title:SetWidth(tw - markW)
     r.title:SetText(esc(T().titleText(q)))
     -- The game's difficulty colour for your level; gold when the client doesn't say.
     local dr, dg, db = T().difficulty(api, q.level, q.id)
@@ -596,8 +605,9 @@ function U.draw()
     -- Objectives: the words on the left, the game's count on the right; finished ones grey.
     local h = 18
     local objs = {}
-    if q.complete then objs[1] = { ready = true } end
-    for _, o in ipairs(q.objectives or {}) do objs[#objs + 1] = o end
+    -- A finished quest folds its objectives into Ready to turn in, as the game's tracker does.
+    if q.complete then objs[1] = { ready = true }
+    else for _, o in ipairs(q.objectives or {}) do objs[#objs + 1] = o end end
     for j = 1, math.max(#objs, #r.lines) do
       local words, count = objLine(r, j)
       local o = objs[j]
@@ -667,6 +677,12 @@ function U.draw()
   local top = f.GetTop and f:GetTop()
   local maxView = T().heightLimit(s.tracker_height, top, screen, BOTTOM_GAP) - (P + HEAD) - P - 14
   local view = math.max(40, math.min(content, maxView))
+  -- Room for the scroll bar only when the list is taller than the view, so the right edge matches the left.
+  local room = (not folded and content > maxView) and BAR_ROOM or 0
+  if room ~= barRoom and not again then
+    barRoom = room
+    return U.draw(true)
+  end
   sf:SetHeight(view)
   sf.setContentHeight(content)
   local off = tonumber(sf:GetVerticalScroll()) or 0

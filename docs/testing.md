@@ -139,5 +139,8 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 109 | Focus a quest from ours, then another from the game's map | The gold focus icon and edge move each time |
 | 110 | Quests of several levels | Titles in the same colours as the game's quest log |
 | 111 | Settings, Quest tracker, scroll to the end | Every note is whole; the page note comes after the last setting |
+| 112 | 0.6.3: finish a tracked quest's objectives | The gold "?" appears before its title and the objectives become Ready to turn in |
+| 113 | A tracked quest with nothing to do but talk to someone | It shows the "?" and Ready to turn in once the game says it's ready |
+| 114 | Few tracked quests, then enough to scroll | Without scrolling the right edge matches the left; with scrolling the bar has its room |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

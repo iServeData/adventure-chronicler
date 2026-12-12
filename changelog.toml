@@ -8,6 +8,27 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.6.3"
+date = "2026-12-12"
+status = "prototype"
+title = "Quest tracker: the game's turn-in mark and a closer right edge"
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "A finished quest shows the game's gold turn-in mark before its title, and its objectives fold into Ready to turn in, as the game's tracker does."
+
+[[release.change]]
+area = "Quests"
+kind = "fixed"
+text = "Finished quests are recognised when the game says so through any of its own checks, so Ready to turn in shows on WoW Forever too."
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "The tracker keeps room for its scroll bar only while the list scrolls, so the right edge matches the left."
+
+[[release]]
 version = "0.6.2"
 date = "2026-12-12"
 status = "prototype"
