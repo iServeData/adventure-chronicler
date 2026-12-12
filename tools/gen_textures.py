@@ -316,6 +316,55 @@ def ic_settings(d):
     d.ellipse(S((26, 26), (38, 38)), outline=GOLD_HI, width=w(3))
 
 
+# Quest tracker (0.6.1): the map and share icons, and the party circles. The circles are white so the
+# tracker can tint them with each member's colour; each status has its own shape, so they read without colour.
+def ic_map(d):
+    d.polygon(S((8, 14), (22, 8), (22, 50), (8, 56)), fill=GOLD)
+    d.polygon(S((24, 8), (40, 14), (40, 56), (24, 50)), fill=GOLD_LO)
+    d.polygon(S((42, 14), (56, 8), (56, 50), (42, 56)), fill=GOLD)
+    d.ellipse(S((26, 20), (38, 32)), fill=GOLD_HI)
+    d.polygon(S((27, 28), (37, 28), (32, 40)), fill=GOLD_HI)
+
+
+def ic_share(d):
+    for a, b in (((18, 32), (44, 16)), ((18, 32), (44, 48))):
+        d.line(S(a, b), fill=GOLD, width=w(4))
+    for cx, cy in ((18, 32), (44, 16), (44, 48)):
+        d.ellipse(S((cx - 8, cy - 8), (cx + 8, cy + 8)), fill=GOLD_HI)
+
+
+WHITE = (255, 255, 255, 255)
+
+
+def circle(kind):
+    img = canvas(32)
+    d = ImageDraw.Draw(img)
+    box = S((3, 3), (29, 29))
+    if kind == "full":
+        d.ellipse(box, fill=WHITE)
+    elif kind == "done":
+        # shaded: a ring with diagonal hatching inside
+        hatch = canvas(32)
+        hd = ImageDraw.Draw(hatch)
+        for x in range(-32, 64, 6):
+            hd.line(S((x, 32), (x + 32, 0)), fill=WHITE, width=w(2))
+        mask = canvas(32)
+        ImageDraw.Draw(mask).ellipse(box, fill=WHITE)
+        img.paste(hatch, (0, 0), mask.getchannel("A"))
+        d = ImageDraw.Draw(img)
+        d.ellipse(box, outline=WHITE, width=w(3))
+    elif kind == "not":
+        # dotted ring
+        for i in range(10):
+            a = math.radians(i * 36)
+            cx, cy = 16 + 12 * math.cos(a), 16 + 12 * math.sin(a)
+            d.ellipse(S((cx - 2.2, cy - 2.2), (cx + 2.2, cy + 2.2)), fill=WHITE)
+    else:
+        # no answer: a thin plain ring
+        d.ellipse(box, outline=WHITE, width=w(2))
+    return finish(img, 32, shadow=False)
+
+
 ICONS = {
     "icon_instance": ic_instance, "icon_encounter": ic_encounter, "icon_bookmark": ic_bookmark,
     "icon_zone": ic_zone, "icon_quest": ic_quest, "icon_item": ic_item, "icon_pvp": ic_pvp,
@@ -324,6 +373,7 @@ ICONS = {
     "icon_add_note": ic_add_note, "icon_close": ic_close,
     "icon_pause": ic_pause, "icon_resume": ic_resume, "icon_review": ic_review,
     "icon_quest_check": ic_quest_check, "icon_settings": ic_settings,
+    "icon_map": ic_map, "icon_share": ic_share,
 }
 
 
@@ -333,6 +383,8 @@ def all_images():
         "button_dark": button((70, 54, 38), 21), "button_red": button((112, 30, 24), 22),
         "button_gold": button((196, 146, 62), 23), "button_glow": glow(),
         "diamond": diamond(), "dot": dot(), "compass": compass(),
+        "party_full": circle("full"), "party_done": circle("done"), "party_not": circle("not"),
+        "party_none": circle("none"),
     }
     for name, fn in ICONS.items():
         imgs[name] = icon(fn)

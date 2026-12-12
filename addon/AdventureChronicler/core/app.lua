@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.6.0"
+App.VERSION = "0.6.1"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -37,6 +37,17 @@ App.DEFAULT_SETTINGS = {
   tracker_bg_alpha = 60,        -- that background's strength, percent
   tracker_party = true,         -- party answers under each tracked quest
   tracker_share = true,         -- Share on tracked quests where it helps
+  tracker_party_style = "circles", -- 0.6.1: the party as circles (hover for names) or as names
+  tracker_colour1 = "red",      -- the circles' colours by group position (party1 to party4), never by name
+  tracker_colour2 = "blue",
+  tracker_colour3 = "green",
+  tracker_colour4 = "purple",
+  tracker_map = true,           -- the map button on each tracked quest
+  tracker_items = true,         -- the quest's usable item beside it, like the game's tracker
+  tracker_height = "bottom",    -- how tall the list gets before it scrolls
+  tracker_recipes = "ours",     -- tracked recipes in ours, or left in the game's tracker
+  tracker_collapsed = false,    -- folded down to its heading
+  tracker_pos = false,          -- where you shift-dragged it ({ x, y } from the top right), false = the game's spot
 }
 
 App.RETIRED_SETTINGS = { "show_indicator", "indicator_minimized" }

@@ -10,7 +10,8 @@ ns.options = O
 O.CATEGORIES = { "Export", "Loot", "Minimap", "Privacy", "Quest tracker", "Recording", "Windows" }
 
 -- kind = "check" (default), "quality" (the minimum quality list), "hold" (seconds before a popup stays) or
--- "alpha" (how strong the quest tracker's background is, 0.6.0).
+-- "alpha" (how strong the quest tracker's background is, 0.6.0), and since 0.6.1 "pick" (a list from
+-- ns.tracker[choices]), "colours" (the party colour swatches, keys) and "button" (Reset sets key back).
 O.LIST = {
   { cat = "Export", key = "include_class_level", label = "Put my class and level in exports",
     help = "Not identifying on their own." },
@@ -39,7 +40,23 @@ O.LIST = {
     help = "Only with the background on." },
   { cat = "Quest tracker", key = "tracker_party", label = "Show my party's answers under each quest",
     help = "What Quest check already has; nothing extra is sent." },
+  { cat = "Quest tracker", key = "tracker_party_style", kind = "pick", choices = "PARTY_STYLES",
+    label = "Show my party as",
+    help = "Circles: full has it, shaded done, dotted ring not done, plain ring no answer. Hover for names." },
+  { cat = "Quest tracker", key = "tracker_colour1", keys = { "tracker_colour1", "tracker_colour2",
+    "tracker_colour3", "tracker_colour4" }, kind = "colours", label = "Party colours",
+    help = "In group order; click one to change it, shift-click to go back. By position, so no names are saved." },
   { cat = "Quest tracker", key = "tracker_share", label = "Show Share where it helps" },
+  { cat = "Quest tracker", key = "tracker_map", label = "Show the map button",
+    help = "Opens the map on that quest." },
+  { cat = "Quest tracker", key = "tracker_items", label = "Show quest item buttons",
+    help = "A quest's usable item beside it, as in the game's tracker. Red when out of range." },
+  { cat = "Quest tracker", key = "tracker_height", kind = "pick", choices = "HEIGHT_CHOICES",
+    label = "Tallest it gets", help = "Past this the mouse wheel scrolls it while the pointer is over it." },
+  { cat = "Quest tracker", key = "tracker_recipes", kind = "pick", choices = "RECIPE_CHOICES",
+    label = "Tracked recipes", help = "Shown in ours with reagent counts, or kept in the game's tracker." },
+  { cat = "Quest tracker", key = "tracker_pos", kind = "button", button = "Reset",
+    label = "Shift-drag the Quests heading to move it", help = "Reset puts it back where the game's was." },
   { cat = "Recording", key = "prompt_on_instance", label = "Ask to start when I enter a dungeon or raid",
     help = "It only asks; it never starts on its own." },
   { cat = "Recording", key = "record_pvp", label = "Record battlegrounds and my deaths" },
@@ -111,7 +128,9 @@ end
 
 -- Puts the given settings back to their defaults.
 function O.reset(settings, defaults, list)
-  for _, o in ipairs(list) do settings[o.key] = defaults[o.key] end
+  for _, o in ipairs(list) do
+    for _, k in ipairs(o.keys or { o.key }) do settings[k] = defaults[k] end
+  end
 end
 
 return O

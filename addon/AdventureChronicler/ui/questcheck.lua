@@ -17,6 +17,23 @@ local function W() return ns.ui.widgets end
 local function App() return ns.App end
 local function QC() return ns.questcheck end
 
+-- Ask my party (also from the quest tracker's heading, 0.6.1). Says in chat why when it can't.
+function U.ask()
+  local ok, why = QC().ask(App().ctx.api, App().now())
+  if not ok then
+    App().print(({ alone = "You're not in a group.", empty = "Your quest log is empty.",
+                   wait = "Asked a moment ago; the answers are coming in.",
+                   unsupported = "This game client can't send add-on messages.",
+                   throttle = "Too many add-on messages just now; try again in a few seconds.",
+                   lockdown = "The game isn't letting add-ons send messages right now (in an instance or a fight).",
+                   not_in_group = "You're not in a group.",
+                   general_error = "The game didn't send the ask. Trial and veteran accounts can't send "
+                     .. "add-on messages." })[why] or ("Couldn't ask (" .. tostring(why) .. ")."))
+  end
+  if ns.ui.tracker and ns.ui.tracker.refresh then ns.ui.tracker.refresh() end
+  return ok
+end
+
 local function runSelf()
   local api = App().ctx.api
   local hits, why, n = QC().selfCheck(api, App().db, input:GetText())
@@ -328,17 +345,7 @@ local function build()
   h2:SetPoint("TOPLEFT", 20, -182)
   h2:SetText("Party quests  |cffa89880who has done the quests in your log|r")
   askButton = W().button(f, "Ask my party", 120, function()
-    local ok, why = QC().ask(App().ctx.api, App().now())
-    if not ok then
-      App().print(({ alone = "You're not in a group.", empty = "Your quest log is empty.",
-                     wait = "Asked a moment ago; the answers are coming in.",
-                     unsupported = "This game client can't send add-on messages.",
-                     throttle = "Too many add-on messages just now; try again in a few seconds.",
-                     lockdown = "The game isn't letting add-ons send messages right now (in an instance or a fight).",
-                     not_in_group = "You're not in a group.",
-                     general_error = "The game didn't send the ask. Trial and veteran accounts can't send "
-                       .. "add-on messages." })[why] or ("Couldn't ask (" .. tostring(why) .. ")."))
-    end
+    U.ask()
     refresh()
   end, "gold", 26)
   askButton:SetPoint("TOPRIGHT", -18, -178)

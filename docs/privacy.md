@@ -71,6 +71,11 @@ Before you copy it, the export dialog says whether your name is included.
 The quest tracker (0.6.0) is off unless you turn it on. It reads your own quest log and the game's watch list,
 and shows the party answers Quest check already has. It sends nothing and saves nothing beyond its settings.
 Track and Untrack change the game's watch list, the same as shift-clicking a quest in the game's log.
+Since 0.6.1 it also shows the recipes you track from a profession window, with reagent counts from your own
+bags. Those are read on your computer only; nothing about them is sent or saved.
+The party colours follow group position (first member, second and so on), so nothing is saved by name.
+Quest item buttons are the game's own secure item buttons: the game uses the item when you click, and the
+tracker's position, if you move it, is saved with your settings.
 
 ## Report a problem
 

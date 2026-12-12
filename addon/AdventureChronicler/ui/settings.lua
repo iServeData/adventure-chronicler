@@ -74,8 +74,54 @@ local function optionRow(i)
     if r.key then App().settings[r.key] = v; App().refresh() end
   end)
   r.alpha:SetPoint("RIGHT", -2, 0)
+  -- 0.6.1: a list from ns.tracker (one per list, made when first shown), the party colour swatches and a
+  -- Reset button.
+  r.picks = {}
+  r.swatches = {}
+  for n = 1, 4 do
+    local sw = CreateFrame("Button", nil, r)
+    sw:SetSize(18, 18)
+    sw:SetPoint("RIGHT", -4 - (4 - n) * 24, 0)
+    sw.edge = sw:CreateTexture(nil, "BACKGROUND")
+    sw.edge:SetAllPoints(); sw.edge:SetColorTexture(W().GOLD[1], W().GOLD[2], W().GOLD[3], 0.9)
+    sw.fill = sw:CreateTexture(nil, "ARTWORK")
+    sw.fill:SetPoint("TOPLEFT", 2, -2); sw.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+    sw:SetHighlightTexture(W().media("button_glow"), "ADD")
+    sw:SetScript("OnClick", function()
+      local keys = r.keys
+      if not keys then return end
+      local back = IsShiftKeyDown and IsShiftKeyDown()
+      App().settings[keys[n]] = ns.tracker.nextColour(App().settings[keys[n]], back)
+      App().refresh()
+    end)
+    sw:SetScript("OnEnter", function(self)
+      local _, name = ns.tracker.colour(App().settings, n)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText("Party member " .. n .. ": " .. name, W().CREAM[1], W().CREAM[2], W().CREAM[3], 1, true)
+      GameTooltip:Show()
+    end)
+    sw:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    sw:Hide()
+    r.swatches[n] = sw
+  end
+  r.press = W().button(r, "Reset", 96, function()
+    if r.key then App().settings[r.key] = App().DEFAULT_SETTINGS[r.key]; App().refresh() end
+  end)
+  r.press:SetPoint("RIGHT", -2, 0)
+  r.press:Hide()
   rows[i] = r
   return r
+end
+
+local function pickFor(r, name)
+  if r.picks[name] then return r.picks[name] end
+  local list = ns.tracker[name] or {}
+  local p = W().choice(r, 170, list, function(v)
+    if r.key then App().settings[r.key] = v; App().refresh() end
+  end)
+  p:SetPoint("RIGHT", -2, 0)
+  r.picks[name] = p
+  return p
 end
 
 local function showOptions(list, heading, note)
@@ -88,9 +134,26 @@ local function showOptions(list, heading, note)
     r.label:SetText(T.search ~= "" and (o.cat .. ": " .. o.label) or o.label)
     r.help:SetText(o.help or "")
     local quality, hold, alpha = o.kind == "quality", o.kind == "hold", o.kind == "alpha"
-    r.check:SetShown(not quality and not hold and not alpha); r.choice:SetShown(quality); r.hold:SetShown(hold)
+    local pick, colours, press = o.kind == "pick", o.kind == "colours", o.kind == "button"
+    r.check:SetShown(not (quality or hold or alpha or pick or colours or press)); r.choice:SetShown(quality)
+    r.hold:SetShown(hold)
     r.alpha:SetShown(alpha)
-    if quality then r.choice:SetValue(tonumber(App().settings[o.key]) or 0); r.choice.menu:Hide()
+    for name, p in pairs(r.picks) do p:SetShown(pick and name == o.choices); p.menu:Hide() end
+    for n, sw in ipairs(r.swatches) do
+      sw:SetShown(colours)
+      if colours then
+        local hex = ns.tracker.colour(App().settings, n)
+        sw.fill:SetColorTexture(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
+          tonumber(hex:sub(5, 6), 16) / 255, 1)
+      end
+    end
+    r.keys = colours and o.keys or nil
+    r.press:SetShown(press)
+    if press then r.press:SetText(o.button or "Reset") end
+    if pick then
+      local choices = ns.tracker[o.choices] or {}
+      pickFor(r, o.choices):SetValue(ns.tracker.choiceValue(choices, App().settings[o.key]))
+    elseif quality then r.choice:SetValue(tonumber(App().settings[o.key]) or 0); r.choice.menu:Hide()
     elseif hold then r.hold:SetValue(ns.options.holdSeconds(App().settings[o.key])); r.hold.menu:Hide()
     elseif alpha then r.alpha:SetValue(ns.tracker.alpha(App().settings[o.key])); r.alpha.menu:Hide()
     else r.check:SetChecked(App().settings[o.key] == true) end
@@ -105,6 +168,11 @@ local function showOptions(list, heading, note)
     y = y + h + 6
     r:Show()
   end
+  local width = tonumber(opt.scroll:GetWidth())
+  if width and width > 0 then opt.body:SetWidth(width) end
+  opt.scroll.setContentHeight(math.max(10, y - 6))
+  local which = heading .. "\0" .. T.search
+  if opt.lastShown ~= which then opt.scroll.toTop(); opt.lastShown = which end
   opt.empty:SetShown(#list == 0)
   opt.note:SetText(note or "")
   opt.shown = list
@@ -153,9 +221,9 @@ local function buildOptions(p)
   opt.heading = W().text(right, "title", 20, W().CREAM)
   opt.heading:SetPoint("TOPLEFT", 0, -2)
   W().divider(right, -34, 0)
-  opt.body = CreateFrame("Frame", nil, right)
-  opt.body:SetPoint("TOPLEFT", 0, -46); opt.body:SetPoint("RIGHT", right, "RIGHT", 0, 0)
-  opt.body:SetHeight(5 * ROW_H)
+  -- 0.6.1: the settings scroll with the mouse wheel when a category has more than fit (Quest tracker).
+  opt.scroll, opt.body = W().scroll(right, 440, 5 * ROW_H)
+  opt.scroll:SetPoint("TOPLEFT", 0, -46); opt.scroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -12, 64)
   opt.empty = W().text(right, "body", 12, W().MUTED)
   opt.empty:SetPoint("TOPLEFT", 0, -50)
   opt.note = W().text(right, "body", 11, W().MUTED)

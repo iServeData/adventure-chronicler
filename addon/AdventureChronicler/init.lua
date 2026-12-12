@@ -28,6 +28,10 @@ pcall(frame.RegisterEvent, frame, "QUEST_LOG_UPDATE")
 pcall(frame.RegisterEvent, frame, "QUEST_WATCH_UPDATE")
 pcall(frame.RegisterEvent, frame, "QUEST_WATCH_LIST_CHANGED")
 pcall(frame.RegisterEvent, frame, "PLAYER_REGEN_ENABLED")
+-- 0.6.1: tracked recipes in our tracker, and their have/need counts when your bags change.
+pcall(frame.RegisterEvent, frame, "TRACKED_RECIPE_UPDATE")
+pcall(frame.RegisterEvent, frame, "BAG_UPDATE_DELAYED")
+pcall(frame.RegisterEvent, frame, "BAG_UPDATE_COOLDOWN")   -- quest item buttons' cooldowns
 -- pcall: an event this client doesn't have (for example ITEM_DATA_LOAD_RESULT on an older client)
 -- must not stop the others from registering.
 for event in pairs(handlers) do pcall(frame.RegisterEvent, frame, event) end
@@ -51,7 +55,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if tracker then pcall(tracker.afterFight) end
     if not handlers[event] then return end
   end
-  if event == "QUEST_LOG_UPDATE" or event == "QUEST_WATCH_UPDATE" or event == "QUEST_WATCH_LIST_CHANGED" then
+  if event == "BAG_UPDATE_COOLDOWN" then
+    if tracker and tracker.cooldowns then pcall(tracker.cooldowns) end
+    if not handlers[event] then return end
+  end
+  if event == "QUEST_LOG_UPDATE" or event == "QUEST_WATCH_UPDATE" or event == "QUEST_WATCH_LIST_CHANGED"
+      or event == "TRACKED_RECIPE_UPDATE"
+      or (event == "BAG_UPDATE_DELAYED" and tracker and (tracker.recipeCount or 0) > 0) then
     if tracker then pcall(tracker.refresh) end
     if not handlers[event] then return end
   end

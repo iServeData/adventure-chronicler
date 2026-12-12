@@ -2,6 +2,17 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.1 · 2026-12-12 · Quest tracker: recipes, scrolling, party circles, map and quest item buttons (prototype, unreleased)
+
+- **Fixed** (Quests): With our quest tracker on, recipes you track from a profession window disappeared, because on WoW Forever they live in the game's tracker that ours hides. Ours now shows them under the quests, each with its reagents and how many you carry out of how many it needs.
+- **Fixed** (Quests): A long list no longer runs off the screen. The tracker stops a little above the bottom of the screen; past that the mouse wheel scrolls it while the pointer is over it, with a thin bar and how many more are below.
+- **Fixed** (Quests): Long quest titles stop before Share and end in "..." instead of running under it, and a finished quest shows a green title with Ready to turn in rather than (Complete). With the background on, there is room inside the gold edge so text and buttons don't touch it.
+- **New** (Quests): Quest item buttons like the game's tracker: a quest with a usable item shows it to the left of the quest. Click to use it; it turns red when the target is out of range and shows its cooldown. The game only lets add-ons set these up outside a fight, so during a fight the tracker keeps its layout and catches up after.
+- **New** (Quests): Your party shows as a row of small circles in each member's colour: full has it, shaded done, dotted ring not done, plain ring no answer. Hover them for names. Settings, Quest tracker can switch back to names and pick the four colours, which follow group position so nothing is saved by name.
+- **New** (Quests): Map and Share are small icons in a column of their own on the right, so titles stop before them. The map icon opens the world map on the quest with the game's own functions, where this client has them.
+- **Improved** (Quests): Ask my party sits in the tracker's heading until someone answers, instead of a row of no answer under every quest. The heading also has a fold button, and shift-drag moves the tracker; Settings, Quest tracker, Reset puts it back.
+- **Improved** (Quests): Objective counts line up on the right. Settings, Quest tracker adds Tallest it gets (to the screen's bottom, half or a third) and Tracked recipes (in ours, or left in the game's tracker while ours shows the quests). The Settings list scrolls when a category has more rows than fit.
+
 ## 0.6.0 · 2026-12-12 · Quest tracker with party answers, and Track in Quest check (prototype, unreleased)
 
 - **New** (Quests): An optional quest tracker, off unless you turn it on in Settings, Quest tracker. It takes the game's tracker's place, see-through like the game's, and adds your party's Quest check answers and Share under each quest. Hovering a quest shows the parchment quest popup. Turning it off brings the game's tracker back.

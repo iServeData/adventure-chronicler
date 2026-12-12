@@ -33,6 +33,8 @@ or a Markdown, text or HTML file.
 - Quest tracker (0.6.0, off unless you turn it on in Settings, Quest tracker): takes the game's tracker's
   place, see-through like it, with your party's Quest check answers and Share under each quest and an optional
   background. Track in Quest check adds a quest to the game's watch list or takes it off. Nothing extra is sent.
+  Since 0.6.1 it also has party circles in your chosen colours, map and quest item buttons, tracked recipes,
+  a height limit with scrolling, fold, and shift-drag to move.
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.

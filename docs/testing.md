@@ -123,5 +123,16 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 93 | In a party after Ask my party | Each tracked quest has a party line (done, has it, not done, no answer) and Share where it helps |
 | 94 | Hover and click a tracked quest's title | The parchment quest popup, as in Quest check |
 | 95 | Turn the tracker off, including during a fight | The game's tracker comes back (after the fight if it was locked) |
+| 96 | 0.6.1: track a recipe from a profession window with our tracker on | It shows under Recipes in ours, with each reagent's have/need; the counts change as your bags do. Untracking removes it |
+| 97 | Track more quests than fit above the bottom of the screen | The list stops above the bottom; the mouse wheel scrolls it over the list, with "N more, scroll here". Clicks on the game world around it still work |
+| 98 | A quest with a long title and Share showing | The title ends in "..." before Share; hovering shows the quest popup |
+| 99 | A finished quest, and the background on | Green title and Ready to turn in; nothing touches the gold edge |
+| 100 | In a party after Ask my party, with Party shows as Circles | One circle per member in their colour and shape; hover lists names and answers. Names switches back to the line |
+| 101 | Settings, Party colours: click and shift-click each swatch | Cycles forward and back; the circles follow |
+| 102 | Press the map icon on a tracked quest | The world map opens on the quest. If nothing opens or it says the map can't open, note it (which functions WoW Forever has is not yet checked) |
+| 103 | A quest with a usable item (for example one used on a target) | Its button shows left of the quest; red out of range; using it works and shows the cooldown. Enter a fight: still usable, no error; the list doesn't scroll until the fight ends |
+| 104 | Fold with the heading button, shift-drag the heading, then Settings, Reset | Folds to the heading; moves and stays after /reload; Reset puts it back where the game's was |
+| 105 | Tracked recipes: In the game's tracker, with a recipe tracked | The game shows the recipe, ours shows the quests beside it, no doubled quests. Note anything odd |
+| 106 | Tallest it gets: each choice | The list stops at the bottom, half or a third of the screen, and scrolls past that |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

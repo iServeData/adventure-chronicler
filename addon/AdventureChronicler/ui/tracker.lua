@@ -1,7 +1,16 @@
--- Adventure Chronicler: the quest tracker window (0.6.0). The logic is in core/tracker.lua.
+-- Adventure Chronicler: the quest tracker window. The logic is in core/tracker.lua.
 -- Off unless Settings, Quest tracker, "Use Adventure Chronicler's quest tracker" is on. While it is on, the
 -- game's own tracker is hidden and this one sits where the game's was, see-through like it, in the game's
 -- own fonts and colours. Turning it off shows the game's tracker again.
+--
+-- 0.6.1: party circles (or names), map and Share icons in a column of their own so titles stop before them,
+-- objective counts on the right, Ready to turn in, Ask my party and fold in the heading, shift-drag to move,
+-- a height limit with mouse-wheel scrolling, room inside the gold edge, tracked recipes, and the quests'
+-- usable item buttons like the game's tracker has.
+--
+-- Item buttons use the game's secure item button, so the game itself uses the item. The game only lets an
+-- add-on set them up or move them outside a fight: while one is showing in a fight the tracker keeps its
+-- layout and catches up when the fight ends.
 local _, ns = ...
 ns = ns or {}
 ns.ui = ns.ui or {}
@@ -9,9 +18,15 @@ ns.ui = ns.ui or {}
 local U = {}
 ns.ui.tracker = U
 
-local f, bg, header
-local rows = {}
+local f, bg, header, headHit, foldButton, askButton, sf, child, more, recHeader, itemHolder
+local rows, recRows, items = {}, {}, {}
 local WIDTH = 250
+local ICON = 16
+local ITEM = 22
+local BAR_ROOM = 12                 -- the scroll bar and a gap, right of the list
+local BOTTOM_GAP = 24               -- the list stops this far above the bottom of the screen
+local HEAD = 18                     -- the heading's height
+local DOT, DOT_GAP = 10, 3
 local pending = false
 
 local function App() return ns.App end
@@ -22,30 +37,96 @@ local function W() return ns.ui.widgets end
 
 local function esc(s) return (tostring(s or ""):gsub("|", "||")) end
 
+local function inFight()
+  local api = App().api
+  return api.InCombatLockdown and api.InCombatLockdown() and true or false
+end
+
+local function rgb(hex)
+  return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+end
+
+function U.on() return App() and App().settings and App().settings.tracker_enabled == true end
+
+-- ------------------------------------------------------------------ the game's tracker
+
 -- The game's own tracker frame on this client (Classic's QuestWatchFrame, later clients' trackers).
 local function gameTracker()
   return _G.QuestWatchFrame or _G.WatchFrame or _G.ObjectiveTrackerFrame
 end
 
-local hooked = false
+-- On WoW Forever tracked recipes live in the same frame as the game's quest list. With "Tracked recipes:
+-- In the game's tracker", while a recipe is tracked the frame stays and only its quest parts are made
+-- invisible and tiny (SetAlpha and SetScale, nothing of the game's written), as another Forever add-on does.
+local QUEST_PARTS = { "QuestObjectiveTracker", "CampaignQuestObjectiveTracker" }
+local SMALL = 0.001
+local keptScale = {}
 
--- Hides or shows the game's tracker. Never while a protected tracker is locked in a fight; it is
--- done when the fight ends instead.
-local function setGameTracker(show)
-  local g = gameTracker()
-  if not g then return end
-  if g.IsProtected and g:IsProtected() and App().api.InCombatLockdown and App().api.InCombatLockdown() then
-    U.afterCombat = true
-    return
+local function questParts()
+  local out = {}
+  for _, n in ipairs(QUEST_PARTS) do
+    local m = _G[n]
+    if type(m) == "table" and m.SetAlpha and m.SetScale then out[#out + 1] = m end
   end
-  if not hooked and g.HookScript then
-    hooked = true
-    g:HookScript("OnShow", function(self) if U.on() then pcall(self.Hide, self) end end)
-  end
-  if show then pcall(g.Show, g) else pcall(g.Hide, g) end
+  return out
 end
 
-function U.on() return App() and App().settings and App().settings.tracker_enabled == true end
+local function setParts(hide)
+  for _, m in ipairs(questParts()) do
+    if hide then
+      if keptScale[m] == nil then
+        local ok, s = pcall(m.GetScale, m)
+        keptScale[m] = (ok and tonumber(s) and s > SMALL * 2) and s or 1
+      end
+      pcall(m.SetAlpha, m, 0); pcall(m.SetScale, m, SMALL)
+    elseif keptScale[m] ~= nil then
+      pcall(m.SetAlpha, m, 1); pcall(m.SetScale, m, keptScale[m])
+      keptScale[m] = nil
+    end
+  end
+end
+
+U.gameState = "shown"     -- what we did to the game's tracker: "shown" (nothing), "hidden", "parts"
+
+local function wanted()
+  if not U.on() then return "shown" end
+  local s = App().settings
+  if s.tracker_recipes == "game" and #questParts() > 0 and gameTracker() == _G.ObjectiveTrackerFrame
+      and #T().recipes(App().ctx.api) > 0 then
+    return "parts"
+  end
+  return "hidden"
+end
+
+local hooked = false
+
+-- Puts the game's tracker in the state it should be in. Never in a fight; it is done when the fight ends.
+-- The game's tracker is only shown again when we were the ones who hid it.
+local function syncGame()
+  local g = gameTracker()
+  if not g then return end
+  local want = wanted()
+  if want == U.gameState then return end
+  if inFight() then U.afterCombat = true; return end
+  if not hooked and g.HookScript then
+    hooked = true
+    g:HookScript("OnShow", function(self) if U.gameState == "hidden" then pcall(self.Hide, self) end end)
+  end
+  if U.gameState == "parts" then setParts(false) end
+  if want == "hidden" then
+    U.gameState = "hidden"
+    pcall(g.Hide, g)
+  elseif want == "parts" then
+    U.gameState = "parts"
+    pcall(g.Show, g); setParts(true)
+  else
+    local was = U.gameState
+    U.gameState = "shown"
+    if was == "hidden" then pcall(g.Show, g) end
+  end
+end
+
+-- ------------------------------------------------------------------ parts
 
 local function font(parent, template, fallbackSize, colour)
   local fs = parent:CreateFontString(nil, "OVERLAY", template)
@@ -58,27 +139,141 @@ local function font(parent, template, fallbackSize, colour)
   return fs
 end
 
+local function tip(owner, lines)
+  GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+  for i, l in ipairs(lines) do
+    if i == 1 then GameTooltip:SetText(l, 1, 0.82, 0, 1, true) else GameTooltip:AddLine(l, 0.94, 0.9, 0.81, true) end
+  end
+  GameTooltip:Show()
+end
+
+local function iconButton(parent, tex, lines, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(ICON, ICON)
+  b:SetNormalTexture(W().media(tex))
+  b:SetHighlightTexture(W().media("button_glow"), "ADD")
+  b:SetScript("OnClick", onClick)
+  b:SetScript("OnEnter", function(self) tip(self, lines) end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
 local function row(i)
   if rows[i] then return rows[i] end
-  local r = CreateFrame("Frame", nil, f)
-  r:SetWidth(WIDTH - 16)
+  local r = CreateFrame("Frame", nil, child)
   r.head = CreateFrame("Button", nil, r)
   r.head:SetPoint("TOPLEFT", 0, 0); r.head:SetHeight(16)
   r.title = font(r.head, "GameFontNormal", 13, { 1, 0.82, 0 })
   r.title:SetPoint("LEFT", 0, 0); r.title:SetWordWrap(false)
-  r.objectives = font(r, "GameFontHighlightSmall", 11, { 1, 1, 1 })
-  r.objectives:SetPoint("TOPLEFT", 10, -17); r.objectives:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-  r.party = font(r, "GameFontDisableSmall", 10, { 0.75, 0.72, 0.64 })
-  r.party:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-  r.share = W().button(r, "Share", 46, function()
+  if r.title.SetNonSpaceWrap then r.title:SetNonSpaceWrap(false) end
+  r.share = iconButton(r, "icon_share", { "Share with your party" }, function()
     local ok, why = QC().share(App().ctx.api, r.questId)
     if ok then App().print("Shared " .. (r.questTitle or "the quest") .. " with your party.")
     else App().print(why == "alone" and "Join a party to share." or "This quest can't be shared.") end
-  end, "dark", 16)
-  r.share:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+  end)
+  r.map = iconButton(r, "icon_map", { "Show on the map" }, function()
+    if not T().openMap(App().ctx.api, r.questId) then
+      App().print("The map can't open to this quest on this client.")
+    end
+  end)
+  r.lines, r.counts = {}, {}
+  r.party = font(r, "GameFontDisableSmall", 10, { 0.75, 0.72, 0.64 })
+  -- The circles, one per member, and an invisible frame over them for the names on hover.
+  r.dots = {}
+  r.dotHit = CreateFrame("Frame", nil, r)
+  r.dotHit:SetHeight(DOT + 2)
+  r.dotHit:EnableMouse(true)
+  r.dotHit:SetScript("OnEnter", function(self) if self.lines then tip(self, self.lines) end end)
+  r.dotHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
   rows[i] = r
   return r
 end
+
+local function objLine(r, j)
+  if r.lines[j] then return r.lines[j], r.counts[j] end
+  local words = font(r, "GameFontHighlightSmall", 11, { 1, 1, 1 })
+  local n = font(r, "GameFontHighlightSmall", 11, { 1, 1, 1 })
+  n:SetJustifyH("RIGHT"); n:SetWordWrap(false)
+  r.lines[j], r.counts[j] = words, n
+  return words, n
+end
+
+local function dot(r, j)
+  if r.dots[j] then return r.dots[j] end
+  local t = r:CreateTexture(nil, "OVERLAY")
+  t:SetSize(DOT, DOT)
+  r.dots[j] = t
+  return t
+end
+
+-- One tracked recipe: its name, then a line per reagent with have/need on the right.
+local function recRow(i)
+  if recRows[i] then return recRows[i] end
+  local r = CreateFrame("Frame", nil, child)
+  r.title = font(r, "GameFontHighlight", 13, { 1, 1, 1 })
+  r.title:SetPoint("TOPLEFT", 0, 0); r.title:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+  r.title:SetWordWrap(false)
+  r.lines, r.counts = {}, {}
+  recRows[i] = r
+  return r
+end
+
+-- A quest's usable item, as the game's secure item button (made and changed outside fights only).
+local function item(i)
+  if items[i] then return items[i] end
+  local b = CreateFrame("Button", "AdventureChroniclerTrackerItem" .. i, itemHolder, "SecureActionButtonTemplate")
+  b:SetSize(ITEM, ITEM)
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b:SetAttribute("type1", "item")
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  b:SetHighlightTexture(W().media("button_glow"), "ADD")
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  b.cd:SetAllPoints()
+  b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  b.count:SetPoint("BOTTOMRIGHT", -1, 1)
+  b:SetScript("OnEnter", function(self)
+    if not self.logIndex then return end
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    if GameTooltip.SetQuestLogSpecialItem then pcall(GameTooltip.SetQuestLogSpecialItem, GameTooltip, self.logIndex) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- Red when the target is out of the item's range, as in the game's tracker.
+  b.wait = 0
+  b:SetScript("OnUpdate", function(self, elapsed)
+    self.wait = self.wait - (elapsed or 0)
+    if self.wait > 0 then return end
+    self.wait = 0.2
+    local api = App().api
+    local inRange = self.logIndex and api.IsQuestLogSpecialItemInRange
+      and select(2, pcall(api.IsQuestLogSpecialItemInRange, self.logIndex))
+    if inRange == 0 then self.icon:SetVertexColor(1, 0.3, 0.3) else self.icon:SetVertexColor(1, 1, 1) end
+  end)
+  b:Hide()
+  items[i] = b
+  return b
+end
+
+local function cooldown(b)
+  local api = App().api
+  if not (b.logIndex and api.GetQuestLogSpecialItemCooldown) then return end
+  local ok, start, duration, enable = pcall(api.GetQuestLogSpecialItemCooldown, b.logIndex)
+  if ok and start and duration and duration > 0 and enable ~= 0 then b.cd:SetCooldown(start, duration)
+  else b.cd:Hide() end
+end
+
+function U.cooldowns()
+  for _, b in ipairs(items) do if b:IsShown() then cooldown(b) end end
+end
+
+local function itemsShown()
+  for _, b in ipairs(items) do if b:IsShown() then return true end end
+  return false
+end
+
+-- Room between the edge and the text: more with the background on, so nothing touches the gold edge.
+local function pad() return App().settings.tracker_background and 16 or 8 end
 
 local function paintBackground()
   local s = App().settings
@@ -94,83 +289,307 @@ end
 
 local function place()
   f:ClearAllPoints()
+  local s = App().settings
+  local pos = s.tracker_pos
   local g = gameTracker()
-  if g and g.GetTop and g:GetTop() then
+  if type(pos) == "table" and tonumber(pos.x) and tonumber(pos.y) then
+    f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", pos.x, pos.y)
+  elseif U.gameState == "parts" and g then
+    -- The game's tracker shows the recipes there: ours goes beside it rather than over them.
+    f:SetPoint("TOPRIGHT", g, "TOPLEFT", -8, 0)
+  elseif g and g.GetTop and g:GetTop() then
     f:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, 0)
   else
     f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -90, -230)   -- under the minimap, like the game's
   end
 end
 
+local function savePosition()
+  local right, top = f:GetRight(), f:GetTop()
+  local pr, pt = UIParent:GetRight(), UIParent:GetTop()
+  if right and top and pr and pt then
+    App().settings.tracker_pos = { x = math.floor(right - pr + 0.5), y = math.floor(top - pt + 0.5) }
+  end
+  U.refresh()
+end
+
 local function build()
   f = CreateFrame("Frame", "AdventureChroniclerTracker", UIParent)
   f:SetWidth(WIDTH); f:SetHeight(40)
   f:SetFrameStrata("LOW")
+  f:SetMovable(true)
+  if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   bg = f:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints()
   f.edge = CreateFrame("Frame", nil, f)
   f.edge:SetAllPoints()
   W().goldBorder(f.edge, 0)
   header = font(f, "GameFontNormalSmall", 11, { 0.8, 0.76, 0.63 })
-  header:SetPoint("TOPLEFT", 8, -6)
+  -- Shift-drag the heading to move the tracker; Settings, Quest tracker, Reset puts it back.
+  headHit = CreateFrame("Frame", nil, f)
+  headHit:SetHeight(HEAD)
+  headHit:EnableMouse(true)
+  headHit:RegisterForDrag("LeftButton")
+  headHit:SetScript("OnDragStart", function()
+    if IsShiftKeyDown and IsShiftKeyDown() and not inFight() then f:StartMoving(); f.moving = true end
+  end)
+  headHit:SetScript("OnDragStop", function()
+    if f.moving then f:StopMovingOrSizing(); f.moving = false; savePosition() end
+  end)
+  headHit:SetScript("OnEnter", function(self)
+    tip(self, { "Quests", "Shift-drag to move it. Settings, Quest tracker, Reset puts it back." })
+  end)
+  headHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  foldButton = W().button(f, "-", 18, function()
+    App().settings.tracker_collapsed = not App().settings.tracker_collapsed
+    U.refresh()
+  end, "dark", 16)
+  askButton = W().button(f, "Ask my party", 86, function()
+    if ns.ui.questcheck and ns.ui.questcheck.ask then ns.ui.questcheck.ask() end
+  end, "gold", 16)
+  sf, child = W().scroll(f, WIDTH - 16 - BAR_ROOM, 100)
+  -- No scrolling in a fight while an item button shows: the game won't let its button move then.
+  local wheel = sf:GetScript("OnMouseWheel")
+  sf:SetScript("OnMouseWheel", function(self, delta)
+    if inFight() and itemsShown() then return end
+    wheel(self, delta)
+    U.placeItems()
+  end)
+  -- "N more, scroll here" under the list when it is cut off by the height limit.
+  more = font(f, "GameFontDisableSmall", 10, { 0.75, 0.72, 0.64 })
+  more:SetJustifyH("CENTER")
+  recHeader = font(child, "GameFontNormalSmall", 11, { 0.8, 0.76, 0.63 })
+  itemHolder = CreateFrame("Frame", nil, UIParent)
+  itemHolder:SetAllPoints(UIParent)
+  itemHolder:SetFrameStrata("LOW")
   f:Hide()
+end
+
+-- The item buttons beside the rows that are in view; the others hidden. Outside fights only.
+function U.placeItems()
+  if not f or inFight() then return end
+  local view = tonumber(sf:GetHeight()) or 0
+  local off = tonumber(sf:GetVerticalScroll()) or 0
+  for i = 1, math.max(#rows, #items) do
+    local r = rows[i]
+    local want = r ~= nil and r:IsShown() and r.item ~= nil and f:IsShown() and not App().settings.tracker_collapsed
+    if want then
+      local top = r.top or 0
+      want = top >= off - 2 and top + ITEM <= off + view + 2
+    end
+    local b = want and item(i) or items[i]
+    if b and want then
+      b:ClearAllPoints()
+      b:SetPoint("TOPRIGHT", r, "TOPLEFT", -(pad() + 4), 3)
+      b.logIndex = r.logIndex
+      local id = "item:" .. r.item.itemID
+      if b:GetAttribute("item1") ~= id then b:SetAttribute("item1", id) end
+      b.icon:SetTexture(r.item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+      b.count:SetText((r.item.charges or 0) > 1 and tostring(r.item.charges) or "")
+      cooldown(b)
+      b:Show()
+    elseif b then
+      b:Hide()
+    end
+  end
+end
+
+-- The party under a quest: circles in each member's colour (hover for names) or one line of names.
+local function drawParty(r, q, units, s, y)
+  for _, t in ipairs(r.dots) do t:Hide() end
+  r.party:Hide(); r.dotHit:Hide()
+  if s.tracker_party_style == "names" then
+    r.party:ClearAllPoints()
+    r.party:SetPoint("TOPLEFT", 10, -(y + 1)); r.party:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+    r.party:SetText(esc(T().partyLine(q)))
+    r.party:Show()
+    return y + 2 + (tonumber(r.party:GetStringHeight()) or 11)
+  end
+  local lines = { esc(q.title or "") }
+  for j, m in ipairs(q.members or {}) do
+    if j > 9 then break end
+    local hex = T().colour(s, T().position(units[m.name]) or j)
+    local t = dot(r, j)
+    t:SetTexture(W().media(T().SHAPE[m.status] or "party_none"))
+    if m.status == "no_addon" then t:SetVertexColor(0.6, 0.58, 0.52) else t:SetVertexColor(rgb(hex)) end
+    t:ClearAllPoints(); t:SetPoint("TOPLEFT", r, "TOPLEFT", 10 + (j - 1) * (DOT + DOT_GAP), -(y + 2))
+    t:Show()
+    lines[#lines + 1] = "|cff" .. hex .. esc(QC().short(m.name)) .. "|r: " .. (T().SHAPE_WORDS[m.status] or "")
+  end
+  if #(q.share or {}) > 0 and QC().worthSharing(q) then
+    local names = {}
+    for _, n in ipairs(q.share) do names[#names + 1] = QC().short(n) end
+    lines[#lines + 1] = "Share: " .. esc(table.concat(names, ", ")) .. " could take it"
+  end
+  local n = math.min(9, #(q.members or {}))
+  r.dotHit:ClearAllPoints(); r.dotHit:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -(y + 1))
+  r.dotHit:SetWidth(math.max(DOT, n * (DOT + DOT_GAP) + 2))
+  r.dotHit.lines = lines
+  r.dotHit:Show()
+  return y + DOT + 5
 end
 
 -- Redraws now. Called through U.refresh, which waits a moment so a burst of quest events draws once.
 function U.draw()
   pending = false
+  syncGame()
   if not U.on() then
     if f then f:Hide() end
+    U.placeItems()
     return
   end
   if not f then build() end
+  -- An item button shows and a fight is on: keep the layout, catch up after the fight.
+  if inFight() and itemsShown() then U.drawAfterFight = true; return end
   local api = App().ctx.api
   local s = App().settings
   local list = T().rows(api)
   local channel = QC().channel(api)
-  for _, r in ipairs(rows) do r:Hide() end
+  local units = channel and QC().units(api) or {}
+  for _, r in ipairs(rows) do r:Hide(); r.item = nil end
+  for _, r in ipairs(recRows) do r:Hide() end
+  local recipes = (U.gameState == "parts") and {} or T().recipes(api)
+  U.recipeCount = #T().recipes(api)
+  local P = pad()
+  local CW = WIDTH - 2 * P - BAR_ROOM
+  local folded = s.tracker_collapsed == true
+  local answered = T().anyAnswered(list)
+  -- The heading: Quests N, Ask my party while no one has answered, and the fold button.
+  header:ClearAllPoints(); header:SetPoint("TOPLEFT", P, -(P - 2))
   header:SetText("Quests" .. (#list > 0 and ("  " .. #list) or ""))
-  local y = 24
+  foldButton:ClearAllPoints(); foldButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -P, -(P - 4))
+  foldButton:SetText(folded and "+" or "-")
+  local ask = channel ~= nil and s.tracker_party == true and not answered and #list > 0 and not folded
+  askButton:SetShown(ask)
+  askButton:ClearAllPoints(); askButton:SetPoint("RIGHT", foldButton, "LEFT", -4, 0)
+  headHit:ClearAllPoints(); headHit:SetPoint("TOPLEFT", f, "TOPLEFT", P, -(P - 4))
+  headHit:SetPoint("RIGHT", ask and askButton or foldButton, "LEFT", -4, 0)
+  sf:ClearAllPoints(); sf:SetPoint("TOPLEFT", P, -(P + HEAD)); sf:SetWidth(CW); child:SetWidth(CW)
+  local y = 0
+  local bottoms = {}           -- each row's bottom, to count the ones below the view
+  local canMap = s.tracker_map == true and T().canMap(api)
   for i, q in ipairs(list) do
     local r = row(i)
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", 8, -y)
-    r.questId, r.questTitle = q.id, q.title
-    local title = esc(T().titleText(q))
-    if q.complete then title = title .. "  |cff40c040(Complete)|r" end
-    r.title:SetText(title)
-    r.head:SetWidth(math.max(60, math.min(WIDTH - 70, (tonumber(r.title:GetStringWidth()) or 150) + 4)))
+    r:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
+    r:SetWidth(CW)
+    r.top = y
+    r.questId, r.questTitle, r.logIndex = q.id, q.title, q.index
+    r.item = s.tracker_items == true and T().questItem(api, q.index, q.complete) or nil
+    -- The icons on the right, in a column of their own: map, then Share.
+    local share = s.tracker_share == true and channel ~= nil and QC().worthSharing(q)
+    local x = 0
+    r.share:SetShown(share)
+    if share then r.share:ClearAllPoints(); r.share:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4 end
+    r.map:SetShown(canMap)
+    if canMap then r.map:ClearAllPoints(); r.map:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4 end
+    -- The title stops before the icons and ends in "..." when it's longer; hover shows the quest popup.
+    local tw = CW - x
+    r.title:SetWidth(tw)
+    r.title:SetText(esc(T().titleText(q)))
+    if q.complete then r.title:SetTextColor(0.25, 0.75, 0.25) else r.title:SetTextColor(1, 0.82, 0) end
+    r.head:SetWidth(tw)
     r.head:SetScript("OnEnter", function(self) QP().hover(self, q) end)
     r.head:SetScript("OnLeave", nil)
     r.head:SetScript("OnClick", function(self) QP().click(self, q) end)
-    local lines = {}
-    for _, o in ipairs(q.objectives or {}) do
-      lines[#lines + 1] = (o.finished and "|cff9d9d9d- " or "- ") .. esc(o.text) .. (o.finished and "|r" or "")
+    -- Objectives: the words on the left, the game's count on the right; finished ones grey.
+    local h = 18
+    local objs = {}
+    if q.complete then objs[1] = { ready = true } end
+    for _, o in ipairs(q.objectives or {}) do objs[#objs + 1] = o end
+    for j = 1, math.max(#objs, #r.lines) do
+      local words, count = objLine(r, j)
+      local o = objs[j]
+      words:SetShown(o ~= nil); count:SetShown(o ~= nil)
+      if o then
+        words:ClearAllPoints(); words:SetPoint("TOPLEFT", 10, -h); words:SetPoint("RIGHT", r, "RIGHT", -44, 0)
+        count:ClearAllPoints(); count:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -h); count:SetWidth(42)
+        if o.ready then
+          words:SetText("|cff40c040Ready to turn in|r"); count:SetText("")
+        else
+          local label, n = T().splitCount(o)
+          local grey = o.finished and "|cff9d9d9d" or ""
+          words:SetText(grey .. esc(label) .. (o.finished and "|r" or ""))
+          count:SetText(grey .. n .. (o.finished and "|r" or ""))
+        end
+        h = h + math.max(12, (tonumber(words:GetStringHeight()) or 12)) + 1
+      end
     end
-    r.objectives:SetText(table.concat(lines, "\n"))
-    local h = 18 + (#lines > 0 and (tonumber(r.objectives:GetStringHeight()) or (#lines * 12)) or 0)
-    local party = (s.tracker_party and channel) and T().partyLine(q) or ""
-    r.party:SetShown(party ~= "")
-    if party ~= "" then
-      r.party:ClearAllPoints()
-      r.party:SetPoint("TOPLEFT", 10, -(h + 1)); r.party:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-      r.party:SetText(esc(party))
-      h = h + 2 + (tonumber(r.party:GetStringHeight()) or 11)
-    end
-    r.share:SetShown(s.tracker_share == true and channel ~= nil and QC().worthSharing(q))
+    -- The party, once anyone has answered (until then Ask my party is in the heading).
+    for _, t in ipairs(r.dots) do t:Hide() end
+    r.party:Hide(); r.dotHit:Hide()
+    if s.tracker_party and channel and answered then h = drawParty(r, q, units, s, h) end
+    if r.item then h = math.max(h, ITEM + 2) end
     r:SetHeight(h)
     r:Show()
+    bottoms[#bottoms + 1] = y + h
     y = y + h + 8
   end
-  f:SetHeight(math.max(30, y))
-  paintBackground()
+  -- Tracked recipes, under the quests.
+  recHeader:SetShown(#recipes > 0)
+  if #recipes > 0 then
+    if #list > 0 then y = y + 4 end
+    recHeader:ClearAllPoints(); recHeader:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
+    recHeader:SetText("Recipes  " .. #recipes)
+    y = y + 18
+    for i, rc in ipairs(recipes) do
+      local r = recRow(i)
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y); r:SetWidth(CW)
+      r.title:SetText(esc(rc.name or "Recipe"))
+      local h = 17
+      for j = 1, math.max(#rc.reagents, #r.lines) do
+        local name, n = objLine(r, j)
+        local g = rc.reagents[j]
+        name:SetShown(g ~= nil); n:SetShown(g ~= nil)
+        if g then
+          local label, count = T().reagentText(g)
+          local done = g.have and g.have >= g.need
+          name:SetWordWrap(false)
+          name:ClearAllPoints(); name:SetPoint("TOPLEFT", 10, -h); name:SetPoint("RIGHT", r, "RIGHT", -44, 0)
+          n:ClearAllPoints(); n:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -h); n:SetWidth(42)
+          name:SetText((done and "|cff9d9d9d" or "") .. esc(label) .. (done and "|r" or ""))
+          n:SetText((done and "|cff9d9d9d" or "") .. count .. (done and "|r" or ""))
+          h = h + 13
+        end
+      end
+      r:SetHeight(h)
+      r:Show()
+      bottoms[#bottoms + 1] = y + h
+      y = y + h + 8
+    end
+  end
+  local content = math.max(10, y - 8)
   place()
-  f:SetShown(#list > 0)
+  -- The height limit: past it the list scrolls with the mouse wheel while the pointer is over it.
+  local screen = UIParent and UIParent.GetHeight and tonumber(UIParent:GetHeight()) or 768
+  local top = f.GetTop and f:GetTop()
+  local maxView = T().heightLimit(s.tracker_height, top, screen, BOTTOM_GAP) - (P + HEAD) - P - 14
+  local view = math.max(40, math.min(content, maxView))
+  sf:SetHeight(view)
+  sf.setContentHeight(content)
+  local off = tonumber(sf:GetVerticalScroll()) or 0
+  local cut = 0
+  for _, bottom in ipairs(bottoms) do if bottom > off + view + 1 then cut = cut + 1 end end
+  local extra = 0
+  more:SetShown(cut > 0 and not folded)
+  if cut > 0 and not folded then
+    more:ClearAllPoints(); more:SetPoint("TOPLEFT", sf, "BOTTOMLEFT", 0, -3); more:SetPoint("RIGHT", sf, "RIGHT", 0, 0)
+    more:SetText(cut .. " more, scroll here")
+    extra = 14
+  end
+  sf:SetShown(not folded)
+  if folded then f:SetHeight(P + HEAD + P - 6)
+  else f:SetHeight(math.max(30, (P + HEAD) + view + extra + P)) end
+  paintBackground()
+  f:SetShown(#list > 0 or #recipes > 0)
+  U.placeItems()
 end
 
 function U.refresh()
   if not U.on() then
     if f and f:IsShown() then f:Hide() end
+    syncGame()
+    U.placeItems()
     return
   end
   if pending then return end
@@ -179,22 +598,18 @@ function U.refresh()
   if t and t.After then t.After(0.2, U.draw) else U.draw() end
 end
 
--- The settings may have changed (or the add-on loaded): swap trackers when on/off changed, and redraw.
--- The game's tracker is only shown again when we were the ones who hid it.
+-- The settings may have changed (or the add-on loaded): put the game's tracker right, and redraw.
 function U.apply()
-  local on = U.on()
-  if on ~= U.applied then
-    if on then setGameTracker(false)
-    elseif U.applied then setGameTracker(true) end
-    if not U.afterCombat then U.applied = on end
-  end
+  syncGame()
+  U.applied = U.on()
   U.refresh()
-  if not on and f then f:Hide() end
+  if not U.on() and f then f:Hide() end
 end
 
--- After a fight: finish a swap that had to wait.
+-- After a fight: finish a swap or a redraw that had to wait.
 function U.afterFight()
-  if U.afterCombat then U.afterCombat = false; U.apply() end
+  if U.afterCombat then U.afterCombat = false; syncGame() end
+  if U.drawAfterFight then U.drawAfterFight = false; U.refresh() end
 end
 
 return U

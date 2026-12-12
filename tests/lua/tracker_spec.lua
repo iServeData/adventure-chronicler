@@ -131,6 +131,126 @@ describe("Quest tracker", function()
     for i, c in ipairs(cats) do sorted[i] = c end
     table.sort(sorted)
     assert.are.same(sorted, cats)
-    assert.are.equal(5, #ns.options.inCategory("Quest tracker"))
+    assert.are.equal(12, #ns.options.inCategory("Quest tracker"))
+  end)
+end)
+
+describe("Quest tracker recipes (0.6.1)", function()
+  local ns, T
+  before_each(function() ns = H.load(); T = ns.tracker end)
+
+  local function api()
+    local a = H.api()
+    a.bags = { [2589] = 1 }
+    a.C_Item.GetItemNameByID = function(id) return id == 2589 and "Fixture Cloth" or nil end
+    a.C_TradeSkillUI = {
+      GetRecipesTracked = function(recraft) if recraft then return {} end return { 3275 } end,
+      GetRecipeSchematic = function()
+        return { name = "Fixture Bandage", reagentSlotSchematics = {
+          { reagentType = 1, quantityRequired = 2, required = true, reagents = { { itemID = 2589 } } },
+          { reagentType = 0, quantityRequired = 1, required = false, reagents = { { itemID = 9999 } } },
+          { reagentType = 1, quantityRequired = 1, required = true, reagents = { { itemID = 7777 } } } } }
+      end,
+    }
+    return a
+  end
+
+  it("lists tracked recipes with reagents, have and need", function()
+    local list = T.recipes(api())
+    assert.are.equal(1, #list)
+    assert.are.equal("Fixture Bandage", list[1].name)
+    assert.are.equal(2, #list[1].reagents)              -- the optional slot is left out
+    local name, n = T.reagentText(list[1].reagents[1])
+    assert.are.equal("Fixture Cloth", name)
+    assert.are.equal("1/2", n)
+    name, n = T.reagentText(list[1].reagents[2])
+    assert.are.equal("(item not loaded yet)", name)     -- says so rather than guessing a name
+    assert.are.equal("0/1", n)
+  end)
+
+  it("is empty without recipe tracking", function()
+    assert.are.same({}, T.recipes(H.api()))
+  end)
+
+  it("falls back to the recipe's name when there is no schematic", function()
+    local a = api()
+    a.C_TradeSkillUI.GetRecipeSchematic = nil
+    a.C_TradeSkillUI.GetRecipeInfo = function() return { name = "Fixture Kit" } end
+    local list = T.recipes(a)
+    assert.are.equal("Fixture Kit", list[1].name)
+    assert.are.same({}, list[1].reagents)
+  end)
+end)
+
+describe("Quest tracker round 2 (0.6.1)", function()
+  local ns, T
+  before_each(function() ns = H.load(); T = ns.tracker end)
+
+  it("gives each group position its colour and cycles the palette", function()
+    local hex1 = T.colour({}, 1)
+    local hex5 = T.colour({}, 5)
+    assert.are.equal(hex1, hex5)                          -- past 4 reuses 1 to 4
+    local _, name = T.colour({ tracker_colour2 = "teal" }, 2)
+    assert.are.equal("Teal", name)
+    assert.are.equal("blue", T.nextColour("red"))
+    assert.are.equal("red", T.nextColour("blue", true))
+    assert.are.equal(T.PALETTE[1][1], T.nextColour(T.PALETTE[#T.PALETTE][1]))
+  end)
+
+  it("reads positions from unit tokens only", function()
+    assert.are.equal(2, T.position("party2"))
+    assert.are.equal(7, T.position("raid7"))
+    assert.is_nil(T.position("player"))
+    assert.is_nil(T.position(nil))
+  end)
+
+  it("splits the game's count off either end of an objective", function()
+    local a = { T.splitCount({ text = "0/40 Fixture Ore", fulfilled = 0, required = 40 }) }
+    local b = { T.splitCount({ text = "Fixture Ore: 3/40", fulfilled = 3, required = 40 }) }
+    assert.are.same({ "Fixture Ore", "0/40" }, a)
+    assert.are.same({ "Fixture Ore", "3/40" }, b)
+    assert.are.same({ "Speak to Fixture", "" }, { T.splitCount({ text = "Speak to Fixture" }) })
+  end)
+
+  it("keeps the list above the bottom of the screen", function()
+    assert.are.equal(576, T.heightLimit("bottom", 600, 768, 24))
+    assert.are.equal(384, T.heightLimit("half", 600, 768, 24))
+    assert.are.equal(256, T.heightLimit("third", 600, 768, 24))
+    assert.are.equal(176, T.heightLimit("half", 200, 768, 24))   -- never past the bottom
+  end)
+
+  it("waits for an answer before showing the party", function()
+    assert.is_false(T.answered({ members = { { name = "Fixturea", status = "no_addon" } } }))
+    assert.is_true(T.answered({ members = { { name = "Fixturea", status = "done" } } }))
+    assert.is_false(T.anyAnswered({}))
+  end)
+
+  it("opens the map with whichever function the client has", function()
+    local calls = {}
+    local api = { QuestMapFrame_OpenToQuestDetails = function(id) calls[#calls + 1] = id end,
+                  C_SuperTrack = { SetSuperTrackedQuestID = function(id) calls[#calls + 1] = "st" .. id end } }
+    assert.is_true(T.canMap(api))
+    assert.is_true(T.openMap(api, 42))
+    assert.are.same({ "st42", 42 }, calls)
+    assert.is_false(T.canMap({}))
+    assert.is_false(T.openMap({}, 42))
+  end)
+
+  it("finds a quest's usable item, and drops it once complete unless the game keeps it", function()
+    local keep = false
+    local api = { GetQuestLogSpecialItemInfo = function()
+      return "|cffffffff|Hitem:1234::::|h[Fixture Rod]|h|r", "icon", 2, keep end }
+    assert.are.equal(1234, T.questItem(api, 3, false).itemID)
+    assert.is_nil(T.questItem(api, 3, true))
+    keep = true
+    assert.are.equal(1234, T.questItem(api, 3, true).itemID)
+    assert.is_nil(T.questItem({}, 3, false))
+  end)
+
+  it("Reset puts every colour back", function()
+    local s = { tracker_colour1 = "teal", tracker_colour2 = "pink" }
+    local d = { tracker_colour1 = "red", tracker_colour2 = "blue" }
+    ns.options.reset(s, d, { { keys = { "tracker_colour1", "tracker_colour2" } } })
+    assert.are.same(d, s)
   end)
 end)

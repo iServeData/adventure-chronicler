@@ -147,8 +147,16 @@ describe("addon load (stubbed)", function()
       _G.QuestWatchFrame = gameTracker
       _G.AdventureChroniclerDB.settings.tracker_enabled = true
       _G.AdventureChroniclerDB.settings.tracker_background = true
+      -- 0.6.1: a tracked recipe draws under the quests.
+      _G.C_TradeSkillUI = {
+        GetRecipesTracked = function(recraft) return recraft and {} or { 3275 } end,
+        GetRecipeSchematic = function() return { name = "Fixture Bandage", reagentSlotSchematics = {
+          { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 2589 } } } } } end,
+      }
       ns.ui.tracker.apply(); ns.ui.tracker.draw()
       assert.is_false(gameTracker._shown)
+      assert.equal(1, ns.ui.tracker.recipeCount)
+      _G.C_TradeSkillUI = nil
       _G.AdventureChroniclerDB.settings.tracker_enabled = false
       ns.ui.tracker.apply()
       assert.is_true(gameTracker._shown)
@@ -215,13 +223,26 @@ describe("addon load (stubbed)", function()
       slash("set lootquest off"); assert.is_false(settings.loot_skip_quest)
       slash("set lootquality uncommon"); assert.equal(2, settings.loot_min_quality)
       slash("set lootquality all"); assert.equal(0, settings.loot_min_quality)
+      -- 0.6.1: Quest tracker settings scroll and have lists, colour swatches and Reset.
+      parts.search:SetText("")
+      rawget(parts.search, "_OnTextChanged")(parts.search)
+      ns.ui.settings.category = "Quest tracker"; ns.ui.settings.open("Options")
+      local seen = {}
+      for _, r in ipairs(ns.ui.settings.rows()) do if r:IsShown() then seen[r.key] = r end end
+      assert.truthy(seen.tracker_colour1); assert.truthy(seen.tracker_pos); assert.truthy(seen.tracker_height)
+      rawget(seen.tracker_colour1.swatches[2], "_OnClick")(seen.tracker_colour1.swatches[2])
+      assert.equal("green", settings.tracker_colour2)
+      settings.tracker_pos = { x = -10, y = -20 }
+      rawget(seen.tracker_pos.press, "_OnClick")(seen.tracker_pos.press)
+      assert.is_false(settings.tracker_pos)
+      ns.ui.settings.category = "Loot"
 
       -- Report a problem: version and settings, no names, and where to paste it.
       ns.App.noteError("LOOT_READY", "Interface/AddOns/AdventureChronicler/capture/loot.lua:1: |cffff0000boom|r")
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.6.0", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.1", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -480,7 +501,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.6.0", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.1", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")
