@@ -121,6 +121,16 @@ local function questComplete(api, info, questID)
   return false
 end
 
+-- Failed (0.6.5), as the game's own tracker asks: C_QuestLog.IsFailed, or the log entry's -1.
+-- Kept for the tracker only; the recorded snapshot doesn't store it.
+local function questFailed(api, info, questID)
+  if info.isComplete == -1 then return true end
+  local f = api.C_QuestLog.IsFailed
+  if not f then return false end
+  local ok, r = pcall(f, questID)
+  return ok and (r == true or r == 1)
+end
+
 local function readLogModern(api)
   local out, order = {}, {}
   local ok, n = pcall(api.C_QuestLog.GetNumQuestLogEntries)
@@ -132,7 +142,8 @@ local function readLogModern(api)
       local id = info.questID
       local idx = info.questLogIndex or i
       out[id] = { index = idx, quest_id = id, title = clean(info.title, 200), level = info.level,
-                  complete = questComplete(api, info, id), objectives = readObjectives(api, idx, id) }
+                  complete = questComplete(api, info, id), failed = questFailed(api, info, id),
+                  objectives = readObjectives(api, idx, id) }
       order[#order + 1] = id
     end
   end
@@ -151,7 +162,7 @@ local function readLog(api)
     local title, level, _, isHeader, _, isComplete, _, questID = api.GetQuestLogTitle(i)
     if title and not isHeader and questID and questID > 0 then
       out[questID] = { index = i, quest_id = questID, title = clean(title, 200), level = level,
-                       complete = isComplete == 1 or isComplete == true,
+                       complete = isComplete == 1 or isComplete == true, failed = isComplete == -1,
                        objectives = readObjectives(api, i, questID) }
       order[#order + 1] = questID
     end

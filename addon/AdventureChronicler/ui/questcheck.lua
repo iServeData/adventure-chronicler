@@ -100,6 +100,17 @@ local function paintTrack(r)
   W().restyle(r.trackBtn, on and "gold" or "dark")
 end
 
+function U.setZone(quests, want)
+  local api = App().ctx.api
+  local changed, limited = TR().setAll(api, quests, want)
+  if limited then
+    App().print("The game tracks up to " .. (TR().limit(api) or "a set number of") .. " quests. Tracked "
+      .. changed .. " here.")
+  end
+  U.refresh()
+  if ns.ui.tracker then ns.ui.tracker.refresh() end
+end
+
 function U.track(r)
   local api = App().ctx.api
   local now, why = TR().toggle(api, r.questId, r.questIndex)
@@ -132,6 +143,9 @@ local function head(i)
   h.shareAll = W().button(h, "Share all", 96, function() U.startShareAll(h.zone, h.shareIds, h.titles) end,
     "dark", 18)
   h.shareAll:SetPoint("RIGHT", h, "RIGHT", 0, 1)
+  -- Track all / Untrack all (0.6.5): the zone's quests on the game's watch list or off it, in one press.
+  h.trackAll = W().button(h, "Track all", 96, function() U.setZone(h.quests, true) end, "dark", 18)
+  h.untrackAll = W().button(h, "Untrack all", 104, function() U.setZone(h.quests, false) end, "dark", 18)
   heads[i] = h
   return h
 end
@@ -261,6 +275,25 @@ local function refresh()
     h.canShareAll = channel ~= nil and #g.shareIds > 1 and sh == nil
     h.shareAll:SetShown(h.canShareAll)
     if h.canShareAll then h.shareAll:SetText("Share all " .. #g.shareIds) end
+    -- Track all and Untrack all show only when they'd change something; they sit left of Share all.
+    h.quests = {}
+    for _, q in ipairs(g.rows) do if q.index then h.quests[#h.quests + 1] = { id = q.id, index = q.index } end end
+    local canTrack = TR().canTrack(api)
+    h.canTrackAll = canTrack and TR().wouldChange(api, h.quests, true) > 0
+    h.canUntrackAll = canTrack and TR().wouldChange(api, h.quests, false) > 0
+    local anchor, x = h, 0
+    if h.canShareAll then anchor, x = h.shareAll, -6 end
+    h.untrackAll:SetShown(h.canUntrackAll)
+    if h.canUntrackAll then
+      h.untrackAll:ClearAllPoints()
+      h.untrackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", x, anchor == h and 1 or 0)
+      anchor, x = h.untrackAll, -6
+    end
+    h.trackAll:SetShown(h.canTrackAll)
+    if h.canTrackAll then
+      h.trackAll:ClearAllPoints()
+      h.trackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", x, anchor == h and 1 or 0)
+    end
     h:Show()
     y = y + 26
     if not U.collapsed[g.zone] then
@@ -430,6 +463,15 @@ end
 function U.shareAllShown()
   local out = {}
   for _, h in ipairs(heads) do if h:IsShown() ~= false and h.text:GetText() then out[#out + 1] = h.canShareAll end end
+  return out
+end
+function U.trackAllShown()
+  local out = {}
+  for _, h in ipairs(heads) do
+    if h:IsShown() ~= false and h.text:GetText() then
+      out[#out + 1] = { track = h.canTrackAll, untrack = h.canUntrackAll }
+    end
+  end
   return out
 end
 function U.barText() return bar and bar:IsShown() ~= false and bar.text:GetText() or nil end

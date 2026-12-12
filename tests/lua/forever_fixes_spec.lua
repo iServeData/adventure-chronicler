@@ -133,6 +133,24 @@ describe("finished quests (0.6.3)", function()
   end)
 end)
 
+describe("failed quests (0.6.5)", function()
+  it("is failed when C_QuestLog.IsFailed says so or the log entry says -1", function()
+    local ns, _, _, api = setup()
+    modernLog(api, { { id = 9401, title = "Fixture Escort" }, { id = 9402, title = "Fixture Timed" },
+                     { id = 9403, title = "Fixture Fine" } })
+    local info = api.C_QuestLog.GetInfo
+    api.C_QuestLog.GetInfo = function(i)
+      local t = info(i); if t.questID == 9402 then t.isComplete = -1 end; return t
+    end
+    api.C_QuestLog.IsFailed = function(id) return id == 9401 end
+    local log = ns.capture.quests.readLog(api)
+    assert.is_true(log[9401].failed)
+    assert.is_true(log[9402].failed)
+    assert.is_false(log[9403].failed)
+    assert.is_false(log[9402].complete)
+  end)
+end)
+
 describe("objectives that reach the quest log after QUEST_ACCEPTED (0.3.3)", function()
   it("fills in empty fields from the next log updates, without adding entries", function()
     local ns, db, c, api, ctx = setup()
@@ -208,5 +226,77 @@ describe("reward names that load later", function()
     loaded[9999] = "Unrelated"
     ns.capture.quests.onItemInfo(ctx, 9999, true) -- an item nobody asked about: ignored
     assert.equal(2, #obs(db))
+  end)
+end)
+
+-- MOCKED: C_QuestLog.IsOnMap and the watch list are fakes. Nothing here proves the real client agrees.
+describe("track this zone's quests and pins (0.6.5)", function()
+  local function zoneLog(api, onMap)
+    modernLog(api, { { header = "Fixture Vale" }, { id = 9501, title = "Fixture Here" },
+                     { id = 9502, title = "Fixture Also Here" }, { header = "Fixture Hills" },
+                     { id = 9503, title = "Fixture Away" }, { id = 9504, title = "Fixture Pinned" },
+                     { id = 9505, title = "Fixture Focused" } })
+    local watched = {}
+    api.C_QuestLog.IsOnMap = function(id) return onMap[id] == true, false end
+    api.C_QuestLog.GetQuestWatchType = function(id) return watched[id] and 0 or nil end
+    api.C_QuestLog.AddQuestWatch = function(id) watched[id] = true end
+    api.C_QuestLog.RemoveQuestWatch = function(id) watched[id] = nil end
+    api.C_QuestLog.GetNumQuestWatches = function() local n = 0; for _ in pairs(watched) do n = n + 1 end; return n end
+    return watched
+  end
+
+  it("tracks the quests on your map, untracks the rest, keeps focused and pinned", function()
+    local ns, _, _, api = setup()
+    local watched = zoneLog(api, { [9501] = true, [9502] = true })
+    watched[9503] = true; watched[9504] = true
+    local pins = { [9504] = true }
+    local plan = ns.tracker.zonePlan(api, pins, 9505)
+    local added, removed = ns.tracker.applyPlan(api, plan)
+    assert.same({ [9501] = true, [9502] = true, [9504] = true, [9505] = true }, watched)
+    assert.equal(3, added); assert.equal(1, removed)
+    assert.equal(1, plan.kept_focus); assert.equal(1, plan.kept_pins)
+    -- A second run changes nothing.
+    plan = ns.tracker.zonePlan(api, pins, 9505)
+    assert.equal(0, #plan.add + #plan.remove)
+  end)
+
+  it("puts focused and pinned first when the game has a watch limit", function()
+    local ns, _, _, api = setup()
+    local watched = zoneLog(api, { [9501] = true, [9502] = true })
+    api.MAX_WATCHABLE_QUESTS = 2
+    ns.tracker.applyPlan(api, ns.tracker.zonePlan(api, { [9504] = true }, 9505))
+    assert.same({ [9504] = true, [9505] = true }, watched)
+  end)
+
+  it("pins toggle by quest ID and prune quests that left the log", function()
+    local ns = setup()
+    local pins = {}
+    assert.is_true(ns.tracker.togglePin(pins, 9504))
+    assert.is_true(ns.tracker.isPinned(pins, 9504))
+    assert.is_false(ns.tracker.togglePin(pins, 9504))
+    pins[9504] = true; pins[9999] = true
+    ns.tracker.prunePins(pins, { [9504] = true })
+    assert.same({ [9504] = true }, pins)
+  end)
+
+  it("Track all and Untrack all change only what's needed and stop at the limit", function()
+    local ns, _, _, api = setup()
+    local watched = zoneLog(api, {})
+    local qs = { { id = 9501 }, { id = 9502 }, { id = 9503 } }
+    watched[9502] = true
+    assert.equal(2, ns.tracker.wouldChange(api, qs, true))
+    assert.equal(1, ns.tracker.wouldChange(api, qs, false))
+    api.MAX_WATCHABLE_QUESTS = 2
+    local changed, limited = ns.tracker.setAll(api, qs, true)
+    assert.equal(1, changed); assert.is_true(limited)
+    changed = ns.tracker.setAll(api, qs, false)
+    assert.equal(2, changed); assert.same({}, watched)
+  end)
+
+  it("is off without IsOnMap", function()
+    local ns, _, _, api = setup()
+    zoneLog(api, {})
+    api.C_QuestLog.IsOnMap = nil
+    assert.is_false(ns.tracker.canZone(api))
   end)
 end)

@@ -140,7 +140,7 @@ describe("Quest tracker", function()
     for i, c in ipairs(cats) do sorted[i] = c end
     table.sort(sorted)
     assert.are.same(sorted, cats)
-    assert.are.equal(12, #ns.options.inCategory("Quest tracker"))
+    assert.are.equal(13, #ns.options.inCategory("Quest tracker"))
   end)
 end)
 
@@ -289,6 +289,16 @@ describe("Quest tracker menus, focus and colours (0.6.2)", function()
     assert.are.same({ 0.25, 0.75, 0.25 }, { T.difficulty(api(), 38, 1) })
     assert.is_nil(T.difficulty({}, 38, 1))
     assert.is_nil(T.difficulty(api(), nil, 1))
+  end)
+
+  it("uses the difficulty the game rates the quest for you first, as its quest log does (0.6.5)", function()
+    local rated = api({
+      C_PlayerInfo = { GetContentDifficultyQuestForPlayer = function(id) return id == 7 and 1 or nil end },
+      GetDifficultyColor = function(rating) return rating == 1 and { r = 0.25, g = 0.75, b = 0.25 } end,
+      GetQuestDifficultyColor = function() return { r = 0.5, g = 0.5, b = 0.5 } end,
+    })
+    assert.are.same({ 0.25, 0.75, 0.25 }, { T.difficulty(rated, 38, 7) })   -- the game's rating: green
+    assert.are.same({ 0.5, 0.5, 0.5 }, { T.difficulty(rated, 38, 8) })      -- no rating: level-based colour
   end)
 
   it("focuses a quest and stops focusing it", function()

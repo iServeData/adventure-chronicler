@@ -251,6 +251,12 @@ local function row(i)
     T().focus(App().ctx.api, r.questId)
     U.refresh()
   end)
+  -- 0.6.5: pin, with Track this zone's quests on: a pinned quest stays tracked in every zone.
+  r.pin = iconButton(r, "icon_pin", { "Pin", "Pinned quests stay tracked when you change zone. Click again to unpin." },
+    function()
+      T().togglePin(App().pins, r.questId)
+      U.refresh()
+    end)
   r.lines, r.counts = {}, {}
   r.party = font(r, "GameFontDisableSmall", 10, { 0.75, 0.72, 0.64 })
   -- The circles, one per member, and an invisible frame over them for the names on hover.
@@ -422,8 +428,14 @@ local function build()
   headHit:SetScript("OnDragStop", function()
     if f.moving then f:StopMovingOrSizing(); f.moving = false; savePosition() end
   end)
+  -- Click the heading to open Adventure Chronicler's Quests window (0.6.5); not after a shift-drag.
+  headHit:SetScript("OnMouseUp", function(_, button)
+    if button ~= "LeftButton" or f.moving or (IsShiftKeyDown and IsShiftKeyDown()) then return end
+    if ns.ui.questcheck and ns.ui.questcheck.open then ns.ui.questcheck.open() end
+  end)
   headHit:SetScript("OnEnter", function(self)
-    tip(self, { "Quests", "Shift-drag to move it. Settings, Quest tracker, Reset puts it back." })
+    tip(self, { "Quests", "Click to open the Quests window.",
+                "Shift-drag to move it. Settings, Quest tracker, Reset puts it back." })
   end)
   headHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
   foldButton = W().button(f, "-", 18, function()
@@ -555,6 +567,8 @@ function U.draw(again)
   local bottoms = {}           -- each row's bottom, to count the ones below the view
   local canMap = s.tracker_map == true and T().canMap(api)
   local canFocus = T().canFocus(api)
+  local canPin = s.tracker_zone == true and T().canZone(api)
+  local shareColumn = s.tracker_share == true and channel ~= nil
   local focused = T().focused(api)
   for i, q in ipairs(list) do
     local r = row(i)
@@ -564,19 +578,23 @@ function U.draw(again)
     r.top = y
     r.questId, r.questTitle, r.logIndex = q.id, q.title, q.index
     r.item = s.tracker_items == true and T().questItem(api, q.index, q.complete) or nil
-    -- The icons on the right, in a column of their own: map, then Share.
+    -- The icons on the right, each in a fixed column from the far right: Focus, Pin, Map, Share (0.6.5).
+    -- A column stays when one quest doesn't use it (no Share), so the icons line up down the list.
     local share = s.tracker_share == true and channel ~= nil and QC().worthSharing(q)
-    local x = 0
-    r.share:SetShown(share)
-    if share then r.share:ClearAllPoints(); r.share:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4 end
-    r.map:SetShown(canMap)
-    if canMap then r.map:ClearAllPoints(); r.map:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4 end
     local isFocus = focused ~= nil and focused == q.id
-    r.focus:SetShown(canFocus)
-    if canFocus then
-      r.focus:ClearAllPoints(); r.focus:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4
-      r.focus:SetAlpha(isFocus and 1 or 0.35)
+    local x = 0
+    local function slot(btn, on, shown)
+      btn:SetShown(on and shown)
+      if on then
+        btn:ClearAllPoints(); btn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4
+      end
     end
+    slot(r.focus, canFocus, true)
+    if canFocus then r.focus:SetAlpha(isFocus and 1 or 0.35) end
+    slot(r.pin, canPin, true)
+    if canPin then r.pin:SetAlpha(T().isPinned(App().pins, q.id) and 1 or 0.35) end
+    slot(r.map, canMap, true)
+    slot(r.share, shareColumn, share)
     r.band:SetShown(isFocus); r.edge:SetShown(isFocus)
     -- The title stops before the icons and ends in "..." when it's longer; hover shows the quest popup.
     local tw = CW - x
@@ -606,7 +624,9 @@ function U.draw(again)
     local h = 18
     local objs = {}
     -- A finished quest folds its objectives into Ready to turn in, as the game's tracker does.
+    -- A failed quest folds them into the game's dim red Failed, as the game's tracker does (0.6.5).
     if q.complete then objs[1] = { ready = true }
+    elseif q.failed then objs[1] = { failed = true }
     else for _, o in ipairs(q.objectives or {}) do objs[#objs + 1] = o end end
     for j = 1, math.max(#objs, #r.lines) do
       local words, count = objLine(r, j)
@@ -617,6 +637,10 @@ function U.draw(again)
         count:ClearAllPoints(); count:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -h); count:SetWidth(42)
         if o.ready then
           words:SetText("|cff40c040Ready to turn in|r"); count:SetText("")
+        elseif o.failed then
+          local c = DIM_RED_FONT_COLOR
+          local hex = (c and c.GenerateHexColor) and c:GenerateHexColor() or "ffcc1919"
+          words:SetText("|c" .. hex .. esc(FAILED or "Failed") .. "|r"); count:SetText("")
         else
           local label, n = T().splitCount(o)
           local grey = o.finished and "|cff9d9d9d" or ""
@@ -722,12 +746,50 @@ function U.apply()
   U.applied = U.on()
   U.refresh()
   if not U.on() and f then f:Hide() end
+  U.zoneSoon(false)
 end
 
 -- After a fight: finish a swap or a redraw that had to wait.
 function U.afterFight()
   if U.afterCombat then U.afterCombat = false; syncGame() end
   if U.drawAfterFight then U.drawAfterFight = false; U.refresh() end
+  if U.zoneAfterFight then local only = U.zoneAfterFight; U.zoneAfterFight = false; U.zoneNow(only == "add") end
+end
+
+-- 0.6.5 Track this zone's quests. A zone change tracks the quests on your map and untracks the rest, keeping
+-- your focused and pinned quests. A new quest is only added (never untracking others) when it's on your map.
+-- Never in a fight: it waits for the fight to end.
+function U.zoneNow(addOnly)
+  local api = App().api
+  local s = App().settings or {}
+  if s.tracker_zone ~= true or not T().canZone(api) then return end
+  if inFight() then U.zoneAfterFight = addOnly and (U.zoneAfterFight or "add") or "full"; return end
+  local inLog = {}
+  for _, q in ipairs(T().logList(api)) do inLog[q.id] = true end
+  T().prunePins(App().pins, inLog)
+  local plan = T().zonePlan(api, App().pins, T().focused(api))
+  if addOnly then plan.remove = {} end
+  local added, removed = T().applyPlan(api, plan)
+  if added + removed == 0 then return end
+  if not addOnly then
+    local zone = api.GetRealZoneText and api.GetRealZoneText() or nil
+    local kept = {}
+    if plan.kept_focus > 0 then kept[#kept + 1] = "your focused quest" end
+    local pins = plan.kept_pins
+    if pins > 0 then kept[#kept + 1] = pins .. (pins == 1 and " pinned quest" or " pinned quests") end
+    App().print(((zone and zone ~= "") and (zone .. ": ") or "")
+      .. "tracking " .. added .. " more, untracked " .. removed
+      .. "." .. (#kept > 0 and (" Kept " .. table.concat(kept, " and ") .. ".") or ""))
+  end
+  U.refresh()
+end
+
+-- The zone or the log changed: wait a moment so the game's map and log have caught up.
+function U.zoneSoon(addOnly)
+  local s = App().settings or {}
+  if s.tracker_zone ~= true then return end
+  local t = App().api.C_Timer
+  if t and t.After then t.After(1, function() U.zoneNow(addOnly) end) else U.zoneNow(addOnly) end
 end
 
 return U

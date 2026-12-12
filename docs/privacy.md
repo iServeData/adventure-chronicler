@@ -78,6 +78,9 @@ Quest item buttons are the game's own secure item buttons: the game uses the ite
 tracker's position, if you move it, is saved with your settings.
 Since 0.6.2 its right-click menus call the game's own functions (focus, the quest log, the map, Untrack);
 Abandon opens the game's own confirmation, so a quest is only dropped when you confirm there.
+Since 0.6.5, Track this zone's quests (off by default) asks the game which of your quests are on your current map
+and changes the watch list to match. Pinned quests are saved per character as quest numbers only
+(AdventureChroniclerPins), and a pin is dropped once the quest leaves your log. Nothing about them is sent.
 
 ## Report a problem
 

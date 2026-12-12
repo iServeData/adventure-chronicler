@@ -4,6 +4,23 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.5", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest tracker: zone tracking, pins, failed quests and the game's colours",
+    changes = {
+      { kind = "New", area = "Quests",
+        text = "Track this zone's quests, off by default: when you enter a zone its quests are tracked and the rest untracked, keeping your focused and pinned quests. This zone is the game's own answer, the quests on your current map." },
+      { kind = "New", area = "Quests",
+        text = "A Pin on each tracked quest while Track this zone's quests is on. A pinned quest stays tracked in every zone. The icons now sit in fixed columns from the right: Focus, Pin, Map, Share." },
+      { kind = "New", area = "Quests",
+        text = "Track all and Untrack all on each zone heading in Party quests, shown only when they'd change something." },
+      { kind = "New", area = "Quests",
+        text = "A failed quest shows the game's dim red Failed in place of its objectives." },
+      { kind = "Improved", area = "Quests",
+        text = "Click the Quests heading of the tracker to open the Party quests window." },
+      { kind = "Fixed", area = "Quests",
+        text = "Quest title colours follow the game's own difficulty rating for your level, so they match the quest log instead of showing some green quests grey." },
+    },
+  },
   { version = "0.6.4", date = "2026-12-12", status = "prototype, unreleased",
     title = "Quest tracker: party in the game's party-frame order",
     changes = {

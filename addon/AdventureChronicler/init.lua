@@ -66,6 +66,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if tracker then pcall(tracker.refresh) end
     if not handlers[event] then return end
   end
+  if (event == "ZONE_CHANGED_NEW_AREA" or event == "QUEST_ACCEPTED") and tracker and tracker.zoneSoon then
+    pcall(tracker.zoneSoon, event == "QUEST_ACCEPTED")   -- 0.6.5 Track this zone's quests, when turned on
+  end
   if event == "UNIT_QUEST_LOG_CHANGED" then
     if ns.ui and ns.ui.questcheck and ns.ui.questcheck.refresh then pcall(ns.ui.questcheck.refresh) end
     if tracker then pcall(tracker.refresh) end

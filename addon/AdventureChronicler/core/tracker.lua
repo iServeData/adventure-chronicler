@@ -140,6 +140,7 @@ function T.rows(api)
     if T.isWatched(api, q.id, q.index) then
       local l = log[q.id] or {}
       q.level, q.complete, q.objectives = l.level, l.complete == true, l.objectives or {}
+      q.failed = l.failed == true and not q.complete
       out[#out + 1] = q
     end
   end
@@ -355,17 +356,35 @@ end
 
 -- ------------------------------------------------------------------ 0.6.2
 
--- The colour the game gives a quest's title for your level (grey, green, yellow, orange, red), from the
--- game's own GetQuestDifficultyColor. Returns r, g, b, or nil when the client doesn't have it (the title
--- then stays gold). Never worked out by the add-on itself.
+-- The colour the game gives a quest's title (grey, green, yellow, orange, red). Returns r, g, b, or nil
+-- when the client can't say (the title then stays gold). Never worked out by the add-on itself.
+-- 0.6.5: first the way the game's own quest log does it on this client: the difficulty the game rates the
+-- quest for you, C_PlayerInfo.GetContentDifficultyQuestForPlayer, coloured by the game's GetDifficultyColor.
+-- Only when that's missing, the older GetQuestDifficultyColor from the quest's level.
+local function rgb(c)
+  if type(c) ~= "table" then return nil end
+  local r, g, b = tonumber(c.r), tonumber(c.g), tonumber(c.b)
+  if r and g and b then return r, g, b end
+  return nil
+end
+
 function T.difficulty(api, level, id)
+  local pi = api.C_PlayerInfo
+  if id and pi and pi.GetContentDifficultyQuestForPlayer and api.GetDifficultyColor then
+    local ok, rating = pcall(pi.GetContentDifficultyQuestForPlayer, id)
+    if ok and rating ~= nil then
+      local ok2, c = pcall(api.GetDifficultyColor, rating)
+      if ok2 then
+        local r, g, b = rgb(c)
+        if r then return r, g, b end
+      end
+    end
+  end
   level = tonumber(level)
   if not (level and level > 0 and api.GetQuestDifficultyColor) then return nil end
   local ok, c = pcall(api.GetQuestDifficultyColor, level, nil, id)
-  if not ok or type(c) ~= "table" then return nil end
-  local r, g, b = tonumber(c.r), tonumber(c.g), tonumber(c.b)
-  if not (r and g and b) then return nil end
-  return r, g, b
+  if not ok then return nil end
+  return rgb(c)
 end
 
 -- Focus: the quest the game's arrow and map pin follow (the game's super-tracked quest).
@@ -427,6 +446,114 @@ end
 function T.untrackRecipe(api, r)
   if not (r and r.id and T.canUntrackRecipe(api)) then return false end
   return (pcall(api.C_TradeSkillUI.SetRecipeTracked, r.id, false, r.recraft == true))
+end
+
+-- ------------------------------------------------------------------ 0.6.5
+-- Track this zone's quests and pins. "This zone" is the game's own answer: C_QuestLog.IsOnMap(questID),
+-- the test the game's quest map uses to open the heading for the zone you're in. No zone names are matched.
+-- Pins are ours (the game has none), kept per character by quest ID in AdventureChroniclerPins.
+
+function T.canZone(api)
+  return api.C_QuestLog ~= nil and api.C_QuestLog.IsOnMap ~= nil and T.canTrack(api)
+end
+
+-- true / false from the game, or nil when it can't say.
+function T.onMap(api, id)
+  if not (api.C_QuestLog and api.C_QuestLog.IsOnMap and id) then return nil end
+  local ok, r = pcall(api.C_QuestLog.IsOnMap, id)
+  if not ok then return nil end
+  return r == true
+end
+
+function T.isPinned(pins, id) return type(pins) == "table" and id ~= nil and pins[id] == true end
+
+function T.togglePin(pins, id)
+  if type(pins) ~= "table" or not id then return false end
+  pins[id] = (pins[id] ~= true) or nil
+  return pins[id] == true
+end
+
+-- Drops pins for quests no longer in the log, so the saved list never grows.
+function T.prunePins(pins, inLog)
+  if type(pins) ~= "table" then return end
+  for id in pairs(pins) do if not inLog[id] then pins[id] = nil end end
+end
+
+-- Puts a quest on the watch list or takes it off, whatever it is now. true when it ends as wanted.
+function T.setWatched(api, id, index, want)
+  local now = T.isWatched(api, id, index)
+  if now == want then return true end
+  local r = T.toggle(api, id, index)
+  return r == want
+end
+
+-- The quest log in order, as { { id, index } ... }.
+local function logList(api)
+  local out = {}
+  if not (ns.capture and ns.capture.quests and ns.capture.quests.readLog) then return out end
+  local ok, log, order = pcall(ns.capture.quests.readLog, api)
+  if not ok or type(log) ~= "table" then return out end
+  for _, id in ipairs(order or {}) do
+    if log[id] then out[#out + 1] = { id = id, index = log[id].index } end
+  end
+  return out
+end
+T.logList = logList
+
+-- What a zone change should do: { add = {...}, remove = {...}, kept_focus, kept_pins } with { id, index }
+-- entries. Wanted: on this map, focused or pinned; with a watch limit, focused and pinned first, then log order.
+function T.zonePlan(api, pins, focused)
+  local list = logList(api)
+  local first, rest, want = {}, {}, {}
+  local keptFocus, keptPins = 0, 0
+  for _, q in ipairs(list) do
+    if q.id == focused then first[#first + 1] = q; keptFocus = 1
+    elseif T.isPinned(pins, q.id) then first[#first + 1] = q; keptPins = keptPins + 1
+    elseif T.onMap(api, q.id) then rest[#rest + 1] = q end
+  end
+  local lim = T.limit(api)
+  local n = 0
+  for _, part in ipairs({ first, rest }) do
+    for _, q in ipairs(part) do
+      if not lim or n < lim then want[q.id] = true; n = n + 1 end
+    end
+  end
+  local plan = { add = {}, remove = {}, kept_focus = keptFocus, kept_pins = keptPins }
+  for _, q in ipairs(list) do
+    local w = T.isWatched(api, q.id, q.index)
+    if want[q.id] and w == false then plan.add[#plan.add + 1] = q
+    elseif not want[q.id] and w == true then plan.remove[#plan.remove + 1] = q end
+  end
+  return plan
+end
+
+-- Carries out a plan: untracks first so the limit has room. Returns how many were tracked and untracked.
+function T.applyPlan(api, plan)
+  local added, removed = 0, 0
+  for _, q in ipairs(plan.remove) do if T.setWatched(api, q.id, q.index, false) then removed = removed + 1 end end
+  for _, q in ipairs(plan.add) do if T.setWatched(api, q.id, q.index, true) then added = added + 1 end end
+  return added, removed
+end
+
+-- Track all / Untrack all for a zone heading in Party quests: { { id, index } ... }, want true or false.
+-- Returns how many changed and whether the game's limit stopped it.
+function T.setAll(api, quests, want)
+  local changed, limited = 0, false
+  for _, q in ipairs(quests or {}) do
+    local now = T.isWatched(api, q.id, q.index)
+    if now ~= want then
+      local r, why = T.toggle(api, q.id, q.index)
+      if r == want then changed = changed + 1 elseif why == "limit" then limited = true; break end
+    end
+  end
+  return changed, limited
+end
+
+-- How many of these would change with Track all (want true) or Untrack all (want false).
+function T.wouldChange(api, quests, want)
+  local n = 0
+  for _, q in ipairs(quests or {}) do if T.isWatched(api, q.id, q.index) == not want then n = n + 1 end end
+  return n
 end
 
 return T

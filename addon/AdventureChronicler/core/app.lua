@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.6.4"
+App.VERSION = "0.6.5"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -47,6 +47,7 @@ App.DEFAULT_SETTINGS = {
   tracker_height = "bottom",    -- how tall the list gets before it scrolls
   tracker_recipes = "ours",     -- tracked recipes in ours, or left in the game's tracker
   tracker_collapsed = false,    -- folded down to its heading
+  tracker_zone = false,         -- 0.6.5: track the quests of the zone you're in, untrack the rest
   tracker_pos = false,          -- where you shift-dragged it ({ x, y } from the top right), false = the game's spot
 }
 
@@ -171,6 +172,9 @@ function App.load()
   App.settings = acct.settings
   api.AdventureChroniclerCharDB = S.migrateStore(api.AdventureChroniclerCharDB)
   App.db = api.AdventureChroniclerCharDB
+  -- 0.6.5: pinned quests, per character, by quest ID only.
+  api.AdventureChroniclerPins = type(api.AdventureChroniclerPins) == "table" and api.AdventureChroniclerPins or {}
+  App.pins = api.AdventureChroniclerPins
   App.loaded = true
 end
 

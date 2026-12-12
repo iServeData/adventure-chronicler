@@ -143,5 +143,11 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 113 | A tracked quest with nothing to do but talk to someone | It shows the "?" and Ready to turn in once the game says it's ready |
 | 114 | Few tracked quests, then enough to scroll | Without scrolling the right edge matches the left; with scrolling the bar has its room |
 | 115 | 0.6.4: in a party, hover a quest's dots | Dots and names go in the same order as the party frames, top to bottom |
+| 116 | 0.6.5: quests of several levels, side by side with the game's quest log | Each title's colour matches the game's log, including green ones |
+| 117 | A quest that fails (an escort that dies, a timer that runs out) | Its objectives turn into dim red Failed |
+| 118 | Click the tracker's Quests heading; shift-drag it | Click opens Party quests; shift-drag still moves the tracker |
+| 119 | Party quests: Track all and Untrack all on a zone | Each shows only when it'd change something; both trackers follow; at the game's limit a message says how many were tracked |
+| 120 | Settings, Quest tracker, Track this zone's quests on; pin a quest | Icons from the right: Focus, Pin, Map, Share, lined up down the list; Pin is bright when pinned |
+| 121 | With it on, travel to another zone | The new zone's quests are tracked, the rest untracked; the focused and pinned quests stay; a chat line says what changed. Note any quest the game puts in the wrong zone |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

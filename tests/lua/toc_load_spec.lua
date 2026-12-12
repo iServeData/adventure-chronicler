@@ -249,7 +249,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.6.4", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.5", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -388,6 +388,30 @@ describe("addon load (stubbed)", function()
       ns.ui.questcheck.refresh()
       assert.same({ true }, ns.ui.questcheck.shareShown())
       assert.same({ false }, ns.ui.questcheck.shareAllShown())   -- Share all needs two or more
+      -- 0.6.5: Track all shows while a zone quest is untracked, Untrack all while one is tracked.
+      local watched = {}
+      _G.C_QuestLog.GetQuestWatchType = function(id) return watched[id] and 0 or nil end
+      _G.C_QuestLog.AddQuestWatch = function(id) watched[id] = true end
+      _G.C_QuestLog.RemoveQuestWatch = function(id) watched[id] = nil end
+      ns.ui.questcheck.refresh()
+      assert.same({ { track = true, untrack = false } }, ns.ui.questcheck.trackAllShown())
+      ns.ui.questcheck.setZone({ { id = 202, index = 2 } }, true)
+      assert.is_true(watched[202])
+      assert.same({ { track = false, untrack = true } }, ns.ui.questcheck.trackAllShown())
+      -- 0.6.5: Track this zone's quests with pins in our tracker; a quest off the map is untracked.
+      _G.C_QuestLog.IsOnMap = function() return false, false end
+      ns.App.settings.tracker_enabled = true; ns.App.settings.tracker_zone = true
+      ns.ui.tracker.apply(); ns.ui.tracker.draw()
+      ns.ui.tracker.zoneNow(false)
+      assert.is_nil(watched[202])
+      ns.App.pins[202] = true
+      ns.ui.tracker.zoneNow(false)
+      assert.is_true(watched[202])
+      ns.App.settings.tracker_enabled = false; ns.App.settings.tracker_zone = false
+      ns.ui.tracker.apply()
+      ns.App.pins[202] = nil
+      _G.C_QuestLog.GetQuestWatchType, _G.C_QuestLog.AddQuestWatch, _G.C_QuestLog.RemoveQuestWatch = nil, nil, nil
+      _G.C_QuestLog.IsOnMap = nil
       -- 0.5.0: a party member's Share all notice, the Shared quests window and the game's offer.
       ns.App.settings.party_share_notice = true
       assert.equal("notice", ns.App.onAddonMessage("ACQUEST", "1!3:202,909", "PARTY", "Fixture Ally"))
@@ -508,7 +532,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.6.4", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.5", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

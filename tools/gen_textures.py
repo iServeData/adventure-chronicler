@@ -340,6 +340,13 @@ def ic_focus(d):
         d.line(S(a, b), fill=GOLD, width=w(5))
 
 
+def ic_pin(d):
+    # a push pin: round head, collar, and the point
+    d.ellipse(S((20, 4), (44, 26)), fill=GOLD_HI)
+    d.polygon(S((24, 22), (40, 22), (46, 36), (18, 36)), fill=GOLD)
+    d.line(S((32, 36), (32, 60)), fill=GOLD, width=w(4))
+
+
 WHITE = (255, 255, 255, 255)
 
 
@@ -381,6 +388,7 @@ ICONS = {
     "icon_pause": ic_pause, "icon_resume": ic_resume, "icon_review": ic_review,
     "icon_quest_check": ic_quest_check, "icon_settings": ic_settings,
     "icon_map": ic_map, "icon_share": ic_share, "icon_focus": ic_focus,
+    "icon_pin": ic_pin,
 }
 
 

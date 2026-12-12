@@ -2,6 +2,15 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.5 · 2026-12-12 · Quest tracker: zone tracking, pins, failed quests and the game's colours (prototype, unreleased)
+
+- **New** (Quests): Track this zone's quests, off by default: when you enter a zone its quests are tracked and the rest untracked, keeping your focused and pinned quests. This zone is the game's own answer, the quests on your current map.
+- **New** (Quests): A Pin on each tracked quest while Track this zone's quests is on. A pinned quest stays tracked in every zone. The icons now sit in fixed columns from the right: Focus, Pin, Map, Share.
+- **New** (Quests): Track all and Untrack all on each zone heading in Party quests, shown only when they'd change something.
+- **New** (Quests): A failed quest shows the game's dim red Failed in place of its objectives.
+- **Improved** (Quests): Click the Quests heading of the tracker to open the Party quests window.
+- **Fixed** (Quests): Quest title colours follow the game's own difficulty rating for your level, so they match the quest log instead of showing some green quests grey.
+
 ## 0.6.4 · 2026-12-12 · Quest tracker: party in the game's party-frame order (prototype, unreleased)
 
 - **Improved** (Quests): The tracker lists your party in the same order as the game's party frames, top to bottom, so the dots, their names on hover and the names line read the same way as the frames.

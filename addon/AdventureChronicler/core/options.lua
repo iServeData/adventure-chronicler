@@ -56,6 +56,9 @@ O.LIST = {
   { cat = "Quest tracker", key = "tracker_recipes", kind = "pick", choices = "RECIPE_CHOICES",
     label = "Tracked professions",
     help = "Recipes you track: shown in ours with reagent counts, or kept in the game's tracker." },
+  { cat = "Quest tracker", key = "tracker_zone", label = "Track this zone's quests",
+    help = "When you enter a zone its quests are tracked and the rest untracked. Your focused and pinned quests "
+      .. "stay. This zone is the game's own answer: the quests on your current map." },
   { cat = "Quest tracker", key = "tracker_pos", kind = "button", button = "Reset",
     label = "Shift-drag the Quests heading to move it", help = "Reset puts it back where the game's was." },
   { cat = "Recording", key = "prompt_on_instance", label = "Ask to start when I enter a dungeon or raid",
