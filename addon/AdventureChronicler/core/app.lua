@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.4.9"
+App.VERSION = "0.5.0"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -30,6 +30,7 @@ App.DEFAULT_SETTINGS = {
   last_seen_version = "",       -- the version What's new last opened for ("" = a fresh install: not shown)
   party_quest_answers = true,   -- answer a party member's Quest check (done / in my log / not done only)
   party_quest_ask_first = true, -- ask me once per party member per login before answering them
+  party_share_notice = true,    -- 0.5.0: show a notice when a party member is about to share several quests
   popup_hold_seconds = 1,       -- a quest popup stays open after the pointer rests on it this long (0 = click only)
 }
 
@@ -435,8 +436,53 @@ function App.onAddonMessage(prefix, msg, channel, sender)
       api.StaticPopup_Show("ADVENTURECHRONICLER_PARTY_ANSWER", who, tostring(n), { go = go })
     end
   end)
-  if r == "stored" and ns.ui and ns.ui.questcheck then ns.ui.questcheck.refresh() end
+  if (r == "stored" or r == "reply") and ns.ui and ns.ui.questcheck then ns.ui.questcheck.refresh() end
+  if r == "notice" and ns.ui and ns.ui.sharedquests then ns.ui.sharedquests.notice() end
+  if r == "notice_more" and ns.ui and ns.ui.sharedquests then ns.ui.sharedquests.refresh() end
+  if r == "newer" then App.tellNewer(QC.newer) end
   return r
+end
+
+-- The add-on page, where Download is (0.5.0): the community's QuestersBoard add-on page, otherwise the
+-- public releases page next to the issue page. nil when neither is known.
+function App.addonPage()
+  local board = App.validLink(community().board_url)
+  if board then return (board:gsub("/+$", "")) .. "/addon" end
+  local issues = App.validLink(community().issues_url)
+  if issues and issues:find("/issues$") then return (issues:gsub("/issues$", "/releases")) end
+  return nil
+end
+
+-- One chat line per login when a party member has a newer version (0.5.0). Only the version number came
+-- over; nothing is downloaded or changed for you.
+App.toldNewer = nil
+function App.tellNewer(v)
+  if not v or App.toldNewer then return false end
+  App.toldNewer = v
+  local page = App.addonPage()
+  App.print("A newer Adventure Chronicler (" .. v .. ") is out; you have " .. App.VERSION .. "."
+    .. (page and (" Download it from " .. page) or " Download it from your community's add-on page."))
+  return true
+end
+
+-- The game is offering you a quest, or closed its quest window, or you accepted one (0.5.0): for the Shared
+-- quests window. Only quests from a party member's Share all notice are looked at.
+function App.onQuestOffer(event, ...)
+  local QC = ns.questcheck
+  local changed = false
+  if event == "QUEST_DETAIL" then
+    local id = api.GetQuestID and api.GetQuestID() or nil
+    local title = api.GetTitleText and api.GetTitleText() or nil
+    changed = QC.offered(api, id, title)
+  elseif event == "QUEST_FINISHED" then
+    changed = QC.incoming ~= nil and QC.incoming.current ~= nil
+    QC.offerClosed()
+  elseif event == "QUEST_ACCEPTED" then
+    local a, b = ...
+    changed = QC.onAccepted(api, b or a)
+  end
+  if changed and ns.ui and ns.ui.sharedquests then ns.ui.sharedquests.refresh(event == "QUEST_DETAIL") end
+  return changed
 end
 
 function App.onRoster()

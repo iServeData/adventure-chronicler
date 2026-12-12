@@ -111,5 +111,10 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 82 | In a party with a second account running 0.4.0: Ask my party | The other account gets the "asks which of N quests" popup once; after Answer, your window shows Done / Has it / Not done for that member and "Could share with" on quests they haven't done |
 | 83 | Ask again within 5 seconds; a member without the add-on in the party; the member leaves the party | "Asked a moment ago"; the member without it shows "No answer"; the one who left disappears from the window |
 | 84 | `/ac set partyanswers off` on the second account, then Ask my party | No popup and no answer from that account |
+| 85 | 0.5.0, in a party with a second account on 0.5.0: a quest the other has done (after Ask my party), one they haven't, one the game won't share | Share hides on the first, shows on the second; the third says the game doesn't let it be shared |
+| 86 | Press Share all on a zone with two or more to share, then Share next until done | The second account gets the notice; Review them lists the quests. Each Share next offers one; that one shows Here now with Accept and Decline in the list |
+| 87 | On the second account press Accept in the Shared quests list (not the game's window) | The quest is accepted as with the game's button; the sharer's bar counts it accepted. Note whether WoW Forever allows AcceptQuest from the list |
+| 88 | Mini recorder while recording | Two rows of buttons; Quests opens Quest check, Settings opens Settings |
+| 89 | Party with an account on an older test version, press Ask my party on the newer one | The older one gets one chat line saying a newer version is out, with the add-on page |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

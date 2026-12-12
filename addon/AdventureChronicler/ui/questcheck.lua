@@ -8,7 +8,7 @@ ns.ui = ns.ui or {}
 local U = {}
 ns.ui.questcheck = U
 
-local f, input, results, askButton, askNote, scroll, body, empty, summary, allButton
+local f, input, results, askButton, askNote, scroll, body, empty, summary, allButton, bar
 local rows, heads = {}, {}
 U.collapsed = {}   -- zone -> true while folded (0.4.4); kept for the session
 local COLOUR = { done = "8fd18f", in_log = "e0c070", not_done = "f0e6cf", no_addon = "a89880" }
@@ -87,6 +87,10 @@ local function head(i)
     U.collapsed[self.zone] = not U.collapsed[self.zone] or nil
     U.refresh()
   end)
+  -- Share all (0.5.0): the zone's quests someone who answered hasn't done, one per press of Share next.
+  h.shareAll = W().button(h, "Share all", 96, function() U.startShareAll(h.zone, h.shareIds, h.titles) end,
+    "dark", 18)
+  h.shareAll:SetPoint("RIGHT", h, "RIGHT", 0, 1)
   heads[i] = h
   return h
 end
@@ -105,6 +109,62 @@ local function countsText(list, members)
   return table.concat(lines, "\n")
 end
 
+-- Share all (0.5.0): tells your party's add-ons which quests are coming, then shows the sharing bar.
+function U.startShareAll(zone, ids, titles)
+  local ok, why = QC().startShareAll(App().ctx.api, zone, ids, titles)
+  if not ok then
+    App().print(why == "alone" and "Join a party to share." or why == "empty" and "Nothing here to share."
+      or "The game didn't send the notice; try again in a few seconds.")
+  else
+    App().print("Sharing " .. #QC().sharing.ids .. " quests from " .. tostring(zone)
+      .. ". Press Share next for each one.")
+  end
+  U.refresh()
+  return ok
+end
+
+function U.shareNext()
+  local id, ok, why = QC().shareNext(App().ctx.api)
+  local sh = QC().sharing
+  local title = sh and sh.titles[id] or ("Quest " .. tostring(id))
+  if id and ok then App().print("Shared " .. title .. " with your party.")
+  elseif id then App().print(title .. (why == "alone" and ": join a party to share." or " can't be shared now."))
+  end
+  U.refresh()
+end
+
+-- The sharing bar (0.5.0), at the top of the list while Share all is going: where you are, who took
+-- what (from their add-on), Share next and Stop.
+local function buildBar()
+  bar = CreateFrame("Frame", nil, body)
+  bar:SetHeight(48)
+  bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+  bar.bg:SetAllPoints()
+  bar.bg:SetColorTexture(W().GOLD[1], W().GOLD[2], W().GOLD[3], 0.10)
+  bar.text = W().text(bar, "body", 12, W().CREAM)
+  bar.text:SetPoint("TOPLEFT", 8, -6); bar.text:SetPoint("RIGHT", bar, "RIGHT", -190, 0)
+  bar.text:SetJustifyH("LEFT")
+  bar.stop = W().button(bar, "Stop", 60, function() QC().stopSharing(); U.refresh() end, "dark", 22)
+  bar.stop:SetPoint("TOPRIGHT", -6, -6)
+  bar.next = W().button(bar, "Share next", 110, function() U.shareNext() end, "gold", 22)
+  bar.next:SetPoint("RIGHT", bar.stop, "LEFT", -6, 0)
+end
+
+local function barText(sh)
+  local nxt = QC().nextShare()
+  local line = string.format("|cffd6ab5cSharing %s|r  %d of %d shared", esc(sh.zone), sh.at, #sh.ids)
+  if nxt then line = line .. "\n|cffa89880Next: " .. esc(sh.titles[nxt] or ("Quest " .. nxt)) .. "|r"
+  else line = line .. "\n|cff8fd18fAll shared.|r" end
+  local took = {}
+  for _, id in ipairs(sh.ids) do
+    for who, st in pairs(sh.replies[id] or {}) do
+      if st == "accepted" then took[#took + 1] = esc(QC().short(who)) end
+    end
+  end
+  if #took > 0 then line = line .. "  |cff8fd18f" .. #took .. " accepted|r" end
+  return line
+end
+
 local function refresh()
   if not f or not f:IsShown() then return end
   local api = App().ctx.api
@@ -113,13 +173,24 @@ local function refresh()
   for _, r in ipairs(rows) do r:Hide() end
   for _, h in ipairs(heads) do h:Hide() end
   local y = 0
+  local sh = QC().sharing
+  if sh and not bar then buildBar() end
+  if bar then bar:SetShown(sh ~= nil) end
+  if sh then
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", 0, 0); bar:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+    bar.text:SetText(barText(sh))
+    bar.next:SetEnabled(QC().nextShare() ~= nil and channel ~= nil)
+    bar.stop:SetText(QC().nextShare() and "Stop" or "Done")
+    y = 56
+  end
   local counts = countsText(list, members)
   summary:SetShown(counts ~= "")
   if counts ~= "" then
     summary:ClearAllPoints()
-    summary:SetPoint("TOPLEFT", 0, 0); summary:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+    summary:SetPoint("TOPLEFT", 0, -y); summary:SetPoint("RIGHT", body, "RIGHT", 0, 0)
     summary:SetText(counts)
-    y = (tonumber(summary:GetStringHeight()) or 16) + 10
+    y = y + (tonumber(summary:GetStringHeight()) or 16) + 10
   end
   local n = 0
   local groups = QC().groups(list)
@@ -143,6 +214,12 @@ local function refresh()
     local more = g.share > 0 and ("  |cff8fd18f" .. g.share .. " to share|r") or ""
     h.text:SetText((U.collapsed[g.zone] and "+ " or "- ") .. esc(g.zone) .. "  |cffa89880"
       .. plural(#g.rows, "quest", "quests") .. "|r" .. more)
+    h.shareIds, h.titles = g.shareIds, {}
+    for _, q in ipairs(g.rows) do h.titles[q.id] = q.title end
+    -- Share all shows with two or more to share, while not already sharing.
+    h.canShareAll = channel ~= nil and #g.shareIds > 1 and sh == nil
+    h.shareAll:SetShown(h.canShareAll)
+    if h.canShareAll then h.shareAll:SetText("Share all " .. #g.shareIds) end
     h:Show()
     y = y + 26
     if not U.collapsed[g.zone] then
@@ -155,7 +232,8 @@ local function refresh()
         r.title:SetText(esc(q.title) .. "  |cffa89880" .. q.id .. "|r")
         r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4))
         questHover(r.head, q)
-        r.canShare = channel ~= nil and q.pushable == true
+        -- Share (0.5.0) only where it can help: in a group, shareable, and someone might still take it.
+        r.canShare = channel ~= nil and QC().worthSharing(q)
         r.shareBtn:SetShown(r.canShare)
         local top = 21
         local bits = {}
@@ -163,8 +241,10 @@ local function refresh()
           bits[#bits + 1] = "|cff" .. COLOUR[m.status] .. esc(m.name) .. ": " .. QC().LABEL[m.status] .. "|r"
         end
         local line = #bits > 0 and table.concat(bits, "   ") or "|cffa89880No one else in your group.|r"
-        if #q.share > 0 then
+        if #q.share > 0 and q.pushable == true then
           line = line .. "\n|cff8fd18fCould share with " .. table.concat(q.share, ", ") .. "|r"
+        elseif channel and q.pushable == false then
+          line = line .. "\n|cffa89880The game doesn't let this one be shared.|r"
         end
         r.who:ClearAllPoints()
         r.who:SetPoint("TOPLEFT", 0, -top); r.who:SetPoint("RIGHT", r, "RIGHT", 0, 0)
@@ -248,7 +328,8 @@ local function build()
   note:SetPoint("BOTTOMLEFT", 20, 48); note:SetPoint("RIGHT", -20, 0)
   note:SetJustifyH("LEFT")
   note:SetText("Not done doesn't mean they can take it: level, class and earlier quests still apply. "
-    .. "Answers aren't saved. Share offers a quest to your party only when you press it.")
+    .. "Answers aren't saved. Share offers a quest to your party only when you press it; Share all, one per "
+    .. "press of Share next.")
   -- The list fills the space between the party heading and this note, so the note never covers it.
   scroll:ClearAllPoints()
   scroll:SetPoint("TOPLEFT", 20, -238)
@@ -309,6 +390,12 @@ function U.zones()
   end
   return out
 end
+function U.shareAllShown()
+  local out = {}
+  for _, h in ipairs(heads) do if h:IsShown() ~= false and h.text:GetText() then out[#out + 1] = h.canShareAll end end
+  return out
+end
+function U.barText() return bar and bar:IsShown() ~= false and bar.text:GetText() or nil end
 function U.shareShown()
   local out = {}
   for _, r in ipairs(rows) do if r:IsShown() ~= false and r.title:GetText() then out[#out + 1] = r.canShare end end

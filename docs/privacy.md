@@ -57,7 +57,14 @@ Before you copy it, the export dialog says whether your name is included.
 - Answers and party members' names are kept in memory only, shown in the window while you're grouped, and
   forgotten when someone leaves, you leave the group, or you log out. They're never saved, recorded in a
   session or exported.
-- It never shares, accepts or abandons a quest for you.
+- It never shares, accepts or abandons a quest for you. Share, Share next, Accept and Decline each do one
+  quest, only when you press them.
+- **Share all** (0.5.0) sends your party the quest numbers you're about to share, so their add-on can list
+  them. When you accept or decline one of those from the list (or accept it in the game's window), your
+  add-on tells the sharer which: the quest number and accepted or declined, nothing else. **Tell me when a
+  party member shares several quests** (Privacy, on) turns the notice off.
+- Your add-on version number (0.5.0) goes along with an Ask my party or an answer, so a party member on an
+  older version gets one chat line saying a newer one is out. Nothing is downloaded or changed for you.
 
 ## Report a problem
 

@@ -12,6 +12,7 @@ local function stubObject()
     if k == "IsShown" then f = function() return t._shown end end
     if k == "Show" then f = function() t._shown = true end end
     if k == "Hide" then f = function() t._shown = false end end
+    if k == "SetShown" then f = function(_, v) t._shown = v and true or false end end
     if k == "SetFrameStrata" then f = function(_, v) t._strata = v end end
     if k == "GetFrameStrata" then f = function() return t._strata end end
     rawset(t, k, f)
@@ -95,6 +96,9 @@ describe("addon load (stubbed)", function()
       ns.ui.recorder.close(); ns.ui.indicator.closed = false; ns.App.refresh() -- (the stub has no OnHide)
       assert.is_true(mshown())
       local _, btns = ns.ui.indicator.frames()
+      -- 0.5.0: Quests and Settings on a second row.
+      assert.truthy(btns.quests); assert.truthy(btns.settings)
+      assert.equal(2, ns.ui.indicator.rows())
       -- Its x hides it; the compass brings it back; the compass again opens the Adventure Recorder.
       rawget(btns.close, "_OnClick")(btns.close)
       assert.is_false(mshown())
@@ -205,7 +209,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.9", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.5.0", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -328,9 +332,57 @@ describe("addon load (stubbed)", function()
       assert.same({ false }, ns.ui.questcheck.shareShown())   -- not in a group
       _G.IsInGroup = function() return true end
       ns.ui.questcheck.refresh()
-      assert.same({ true }, ns.ui.questcheck.shareShown())
+      assert.same({ false }, ns.ui.questcheck.shareShown())   -- 0.5.0: in a group of one, no one to share with
+      local oldName, oldNum = _G.UnitName, _G.GetNumGroupMembers
+      _G.GetNumGroupMembers = function() return 1 end
+      _G.UnitName = function(u) return u == "party1" and "Fixture Ally" or "Fixture Me" end
+      ns.ui.questcheck.refresh()
+      assert.same({ true }, ns.ui.questcheck.shareShown())   -- no answer yet: they might want it
       assert.is_true((ns.questcheck.share(ns.App.ctx.api, 202)))
       assert.equal(1, pushed)
+      -- 0.5.0: once everyone who answered has it or has done it, Share goes away.
+      ns.questcheck.answers = { ["Fixture Ally"] = { [202] = "done" } }
+      ns.ui.questcheck.refresh()
+      assert.same({ false }, ns.ui.questcheck.shareShown())
+      ns.questcheck.answers = { ["Fixture Ally"] = { [202] = "not_done" } }
+      ns.ui.questcheck.refresh()
+      assert.same({ true }, ns.ui.questcheck.shareShown())
+      assert.same({ false }, ns.ui.questcheck.shareAllShown())   -- Share all needs two or more
+      -- 0.5.0: a party member's Share all notice, the Shared quests window and the game's offer.
+      ns.App.settings.party_share_notice = true
+      assert.equal("notice", ns.App.onAddonMessage("ACQUEST", "1!3:202,909", "PARTY", "Fixture Ally"))
+      assert.is_true(ns.ui.sharedquests.noticeShown())
+      assert.truthy(ns.ui.sharedquests.noticeText():find("sharing 2 quests", 1, true))
+      ns.ui.sharedquests.open()
+      local sq = ns.ui.sharedquests.shown()
+      assert.equal(2, #sq)
+      assert.is_false(sq[1].accept)
+      assert.truthy(sq[1].state:find("Waiting for Fixture Ally", 1, true))
+      local took = 0
+      _G.GetQuestID, _G.GetTitleText = function() return 909 end, function() return "Fixture Letters" end
+      _G.AcceptQuest = function() took = took + 1 end
+      ns.App.onQuestOffer("QUEST_DETAIL")
+      sq = ns.ui.sharedquests.shown()
+      assert.truthy(sq[2].title:find("Fixture Letters", 1, true))
+      assert.is_true(sq[2].accept); assert.is_false(sq[1].accept)
+      assert.is_true(ns.ui.sharedquests.answer(909, true))
+      assert.equal(1, took)
+      ns.App.onQuestOffer("QUEST_ACCEPTED", 3, 909)
+      assert.truthy(ns.ui.sharedquests.shown()[2].state:find("Accepted", 1, true))
+      _G.GetQuestID, _G.GetTitleText, _G.AcceptQuest = nil, nil, nil
+      ns.questcheck.clearIncoming()
+      -- 0.5.0: one chat line per login when a party member has a newer version.
+      local beforeNewer = #printed
+      assert.equal("newer", ns.App.onAddonMessage("ACQUEST", "1v0:99.0.0", "PARTY", "Fixture Ally"))
+      assert.is_false(ns.App.tellNewer("99.0.1"))
+      local newer = 0
+      for i = beforeNewer + 1, #printed do
+        if printed[i]:find("A newer Adventure Chronicler (99.0.0) is out", 1, true) then newer = newer + 1 end
+      end
+      assert.equal(1, newer)
+      ns.questcheck.newer, ns.App.toldNewer = nil, nil
+      ns.questcheck.answers = {}
+      _G.UnitName, _G.GetNumGroupMembers = oldName, oldNum
       _G.IsInGroup = nil
       -- 0.4.9: Collapse all / Expand all shows with two or more zones and folds or opens them together.
       assert.is_false((ns.ui.questcheck.allButton()))   -- one zone: no button
@@ -416,7 +468,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.9", ns.ui.whatsnew.current().version)
+      assert.equal("0.5.0", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

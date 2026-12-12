@@ -2,6 +2,14 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.5.0 · 2026-12-12 · Share only where it helps, Share all, and Quests on the mini recorder (prototype, unreleased)
+
+- **Improved** (Quests): Quest check shows Share only when you're in a group and someone might still take the quest. It goes away once everyone who answered has done it or already has it. A quest the game won't let you share now says so.
+- **New** (Quests): A zone with two or more quests to share has a Share all button. It first tells your party's add-ons which quests are coming, then shows a sharing bar: each press of Share next shares one quest, since the game shares one at a time. Stop ends it.
+- **New** (Quests): When a party member presses Share all you get a notice with Review them or Not now. Review them lists their quests; the one the game is offering now shows Here now with Accept and Decline, the same as the game's own quest window. There is no Accept all. You can turn the notice off in Settings, Privacy.
+- **New** (Recorder): The mini recorder's small buttons are on two rows and include Quests (Quest check) and Settings.
+- **New** (Quests): When a party member has a newer Adventure Chronicler, one line in chat says so and where to download it. Only the version number is sent, and only with an Ask my party or an answer.
+
 ## 0.4.9 · 2026-12-12 · Collapse all zones in Quest check (prototype, unreleased)
 
 - **New** (Quests): Quest check has a Collapse all button above the zones in Party quests once your log covers two or more zones. When every zone is folded it reads Expand all. Clicking one zone's heading still folds or opens just that zone.

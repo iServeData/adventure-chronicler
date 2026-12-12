@@ -21,6 +21,8 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 pcall(frame.RegisterEvent, frame, "CHAT_MSG_ADDON")
 pcall(frame.RegisterEvent, frame, "GROUP_ROSTER_UPDATE")
 pcall(frame.RegisterEvent, frame, "UNIT_QUEST_LOG_CHANGED")   -- 0.4.1: a member's quest log changed (Has it)
+pcall(frame.RegisterEvent, frame, "QUEST_DETAIL")     -- 0.5.0: a quest shared from a party member's Share all
+pcall(frame.RegisterEvent, frame, "QUEST_FINISHED")
 -- pcall: an event this client doesn't have (for example ITEM_DATA_LOAD_RESULT on an older client)
 -- must not stop the others from registering.
 for event in pairs(handlers) do pcall(frame.RegisterEvent, frame, event) end
@@ -46,6 +48,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
     local ok, err = pcall(event == "CHAT_MSG_ADDON" and App.onAddonMessage or App.onRoster, ...)
     if not ok then App.noteError(event, err) end
     if event == "CHAT_MSG_ADDON" then return end
+  end
+  if event == "QUEST_DETAIL" or event == "QUEST_FINISHED" or event == "QUEST_ACCEPTED" then
+    local ok, err = pcall(App.onQuestOffer, event, ...)
+    if not ok then App.noteError(event, err) end
   end
   local list = handlers[event]
   if not list then return end

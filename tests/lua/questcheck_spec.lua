@@ -291,6 +291,120 @@ describe("Quest check", function()
     for _, m in ipairs(msgs) do assert.is_true(#m <= 250); assert.truthy(m:find("^1=5:")) end
   end)
 
+  it("shows Share only where someone might still take it (0.5.0)", function()
+    local q = { pushable = true, members = { { name = "Fixturea", status = "done" },
+                                             { name = "Fixtureb", status = "in_log", seen = true } } }
+    assert.is_false(QC.worthSharing(q))   -- everyone has it or has done it
+    q.members[2] = { name = "Fixtureb", status = "no_addon" }
+    assert.is_true(QC.worthSharing(q))    -- no answer: we can't tell, so Share stays
+    q.members[2] = { name = "Fixtureb", status = "not_done" }
+    assert.is_true(QC.worthSharing(q))
+    q.pushable = false
+    assert.is_false(QC.worthSharing(q))   -- the game won't share it
+    assert.is_false(QC.worthSharing({ pushable = true, members = {} }))   -- on your own
+    local groups = QC.groups({
+      { id = 1, zone = "Fixture Vale", share = { "Fixturea" }, pushable = true, members = {} },
+      { id = 2, zone = "Fixture Vale", share = { "Fixturea" }, pushable = false, members = {} },
+      { id = 3, zone = "Fixture Vale", share = {}, pushable = true, members = {} } })
+    assert.are.same({ 1 }, groups[1].shareIds)
+    assert.are.equal(2, groups[1].share)
+  end)
+
+  it("shares all one quest per press, after a notice to the party (0.5.0)", function()
+    local api = game()
+    local pushed = {}
+    api.C_QuestLog.IsPushableQuest = function() return true end
+    api.C_QuestLog.GetSelectedQuest = function() return 0 end
+    api.C_QuestLog.SetSelectedQuest = function(id) api.selected = id end
+    api.QuestLogPushQuest = function() pushed[#pushed + 1] = api.selected end
+    assert.is_true(QC.startShareAll(api, "Fixture Vale", { 202, 303, 202 }, { [202] = "Fixture Wolves" }))
+    assert.are.same({ "ACQUEST", "1!1:202,303", "PARTY" }, api.sent[1])
+    assert.are.equal(0, #pushed)          -- the notice shares nothing
+    assert.are.equal(202, QC.nextShare())
+    local id, ok = QC.shareNext(api)
+    assert.are.equal(202, id); assert.is_true(ok)
+    assert.are.same({ 202 }, pushed)      -- one press, one quest
+    QC.shareNext(api)
+    assert.are.same({ 202, 303 }, pushed)
+    assert.is_nil(QC.nextShare())
+    local none, ok3, why = QC.shareNext(api)
+    assert.is_nil(none); assert.is_false(ok3); assert.are.equal("done", why)
+    -- A party member's add-on says they took one; strangers and other lists are ignored.
+    assert.are.equal("reply", QC.onMessage(api, ON, 10, "ACQUEST", "1+1:202a", "PARTY", "Fixturea"))
+    assert.are.equal("accepted", QC.sharing.replies[202].Fixturea)
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1+2:202a", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1+1:999a", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1+1:202a", "PARTY", "Stranger"))
+    QC.stopSharing()
+    assert.is_nil(QC.sharing)
+    api.group = {}
+    local ok4, why4 = QC.startShareAll(api, "Fixture Vale", { 202 })
+    assert.is_false(ok4); assert.are.equal("alone", why4)
+  end)
+
+  it("lists quests a party member is sharing and answers only the one offered (0.5.0)", function()
+    local api = game()
+    local accepted, declined = 0, 0
+    api.AcceptQuest = function() accepted = accepted + 1 end
+    api.DeclineQuest = function() declined = declined + 1 end
+    assert.are.equal("notice", QC.onMessage(api, ON, 10, "ACQUEST", "1!4:202,303", "PARTY", "Fixturea"))
+    assert.are.same({ 202, 303 }, QC.incoming.ids)
+    assert.are.equal("notice_more", QC.onMessage(api, ON, 10, "ACQUEST", "1!4:404", "PARTY", "Fixturea"))
+    assert.are.same({ 202, 303, 404 }, QC.incoming.ids)
+    -- Not offered yet: Accept does nothing.
+    local ok, why = QC.answerOffer(api, 202, true)
+    assert.is_false(ok); assert.are.equal("not_here", why)
+    assert.are.equal(0, accepted)
+    -- The game offers it; Accept calls the game's own AcceptQuest once; QUEST_ACCEPTED marks it.
+    assert.is_true(QC.offered(api, 202, "Fixture Wolves"))
+    assert.are.equal("here", QC.incoming.state[202])
+    assert.is_true(QC.answerOffer(api, 202, true))
+    assert.are.equal(1, accepted)
+    assert.is_true(QC.onAccepted(api, 202))
+    assert.are.equal("accepted", QC.incoming.state[202])
+    assert.are.same({ "ACQUEST", "1+4:202a", "PARTY" }, api.sent[#api.sent])
+    assert.is_false(QC.onAccepted(api, 999))   -- not one of theirs: nothing sent
+    -- Declined from our window.
+    QC.offered(api, 303)
+    assert.is_true(QC.answerOffer(api, 303, false))
+    assert.are.equal(1, declined)
+    assert.are.equal("declined", QC.incoming.state[303])
+    assert.are.same({ "ACQUEST", "1+4:303x", "PARTY" }, api.sent[#api.sent])
+    -- Closed without an answer: it can come again.
+    QC.offered(api, 404); QC.offerClosed()
+    assert.are.equal("closed", QC.incoming.state[404])
+    assert.is_true(QC.offered(api, 404))
+    assert.is_false(QC.offered(api, 555))
+    -- The setting off: no notice is kept.
+    QC.reset()
+    assert.are.equal("ignored", QC.onMessage(api, { party_share_notice = false }, 10, "ACQUEST", "1!5:202",
+      "PARTY", "Fixturea"))
+    assert.is_nil(QC.incoming)
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1!5:abc", "PARTY", "Fixturea"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1!5:202", "WHISPER", "Fixturea"))
+  end)
+
+  it("notes a newer add-on version in the party, sent only with asks and answers (0.5.0)", function()
+    local api = game()
+    QC.myVersion = function() return "0.5.0" end
+    assert.is_true(QC.newerThan("0.5.1", "0.5.0"))
+    assert.is_true(QC.newerThan("0.10.0", "0.9.9"))
+    assert.is_false(QC.newerThan("0.5.0", "0.5.0"))
+    assert.is_false(QC.newerThan("0.4.9", "0.5.0"))
+    assert.is_false(QC.newerThan("1.0", "0.5.0"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1v0:0.4.9", "PARTY", "Fixturea"))
+    assert.are.equal("newer", QC.onMessage(api, ON, 10, "ACQUEST", "1v0:0.5.1", "PARTY", "Fixturea"))
+    assert.are.equal("0.5.1", QC.newer)
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1v0:0.5.1", "PARTY", "Fixtureb"))
+    assert.are.equal("ignored", QC.onMessage(api, ON, 10, "ACQUEST", "1v0:junk", "PARTY", "Fixturea"))
+    QC.ask(api, 100)
+    assert.are.same({ "ACQUEST", "1v0:0.5.0", "PARTY" }, api.sent[#api.sent])
+    api.sent = {}
+    QC.onMessage(api, ON, 200, "ACQUEST", "1?7:202", "PARTY", "Fixturea")
+    assert.are.same({ "ACQUEST", "1=7:202l", "PARTY" }, api.sent[1])
+    assert.are.same({ "ACQUEST", "1v0:0.5.0", "PARTY" }, api.sent[2])
+  end)
+
   it("never saves answers or names", function()
     local src = H.read("addon/AdventureChronicler/core/questcheck.lua")
     assert.is_nil(src:find("AdventureChroniclerDB", 1, true))

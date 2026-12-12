@@ -57,7 +57,7 @@ or a Markdown, text or HTML file.
 | `/ac report` | Report a problem: a short report to copy, with versions, settings and the last error the add-on caught. No names |
 | `/ac whatsnew` | Show what changed in each version. It also opens once after an update (`/ac set whatsnew off` to stop that) |
 | `/ac set lootquality all\|common\|uncommon\|rare\|epic` | Lowest loot quality recorded. `/ac set lootquest`, `loottrade` and `lootjunk on\|off` leave out quest items, trade goods and grey items |
-| `/ac set <setting> on\|off` | Change settings (`prompt`, `pvp`, `loot`, `identity`, `classlevel`, `buttons`, `questtext`). `questtext` (off by default) also keeps the quest giver's full text. `buttons` shows or hides the small Open, Note, Bookmark, Pause, Stop, Export and Review buttons on the mini recorder. `minimap off\|on` hides or shows the minimap button |
+| `/ac set <setting> on\|off` | Change settings (`prompt`, `pvp`, `loot`, `identity`, `classlevel`, `buttons`, `questtext`). `questtext` (off by default) also keeps the quest giver's full text. `buttons` shows or hides the small Open, Note, Bookmark, Pause, Stop, Export, Review, Quests and Settings buttons on the mini recorder (two rows). `minimap off\|on` hides or shows the minimap button |
 
 If another addon already uses `/ac`, use `/advchron` instead.
 

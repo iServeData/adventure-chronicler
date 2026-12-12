@@ -28,6 +28,8 @@ O.LIST = {
     help = "Only done, in my log or not done for the quests they ask about. Never saved." },
   { cat = "Privacy", key = "party_quest_ask_first", label = "Ask me before answering someone new",
     help = "Once per party member each time you log in." },
+  { cat = "Privacy", key = "party_share_notice", label = "Tell me when a party member shares several quests",
+    help = "A notice with Review them, to accept or decline them one at a time." },
   { cat = "Recording", key = "prompt_on_instance", label = "Ask to start when I enter a dungeon or raid",
     help = "It only asks; it never starts on its own." },
   { cat = "Recording", key = "record_pvp", label = "Record battlegrounds and my deaths" },

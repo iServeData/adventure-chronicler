@@ -1,6 +1,6 @@
 -- Adventure Chronicler: the mini recorder. A small window with REC / PAUSED, the time, a close
--- button (x) and a row of small buttons: Open, Note, Bookmark, Pause or Resume, Stop, Export and
--- Review (/ac set buttons off hides the row). When it shows (0.3.3):
+-- button (x) and two rows of small buttons (0.5.0): Open, Note, Bookmark, Pause or Resume, Stop,
+-- then Export, Review, Quests and Settings, as in the Recorder (/ac set buttons off hides them). When it shows (0.3.3):
 --   - a session is recording or paused, and
 --   - the Recorder window is closed (closing that window while recording brings it up), and
 --   - you haven't closed it with x. The compass on the minimap brings it back; so does logging in or
@@ -59,7 +59,10 @@ local ROW = {
   { "stop", "icon_stop", "Stop (asks first)", stopAsk, { 1, 0.45, 0.4 } },
   { "export", "icon_export", "Export", function() ns.App.export() end },
   { "review", "icon_review", "Review", function() ns.App.review() end },
+  { "quests", "icon_quest_check", "Quests: have I done it, and party quests", function() ns.App.questCheck("") end },
+  { "settings", "icon_settings", "Settings", function() ns.App.settingsWindow() end },
 }
+I.PER_ROW = 5   -- buttons on the first row; the rest go on the second (0.5.0)
 I.ROW = ROW
 
 local function smallButton(parent, spec, size)
@@ -121,7 +124,7 @@ end
 local function build()
   local W = ns.ui.widgets
   frame = CreateFrame("Button", "AdventureChroniclerIndicator", UIParent)
-  frame:SetSize(#ROW * (SIZE + GAP) - GAP + PAD * 2, 26)
+  frame:SetSize(I.PER_ROW * (SIZE + GAP) - GAP + PAD * 2, 26)
   frame:SetPoint("TOP", 0, -120)
   local bg = frame:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints()
@@ -134,7 +137,8 @@ local function build()
     GameTooltip:AddLine("Adventure Chronicler")
     GameTooltip:AddLine("Click to open the Recorder. Drag to move.", 1, 1, 1)
     GameTooltip:AddLine("x closes it; the compass on the minimap brings it back.", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("The small buttons: open, note, bookmark, pause, stop, export, review.", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("The small buttons: open, note, bookmark, pause, stop, export, review, quests, settings.",
+      0.8, 0.8, 0.8)
     GameTooltip:AddLine("/ac set buttons off hides them.", 0.8, 0.8, 0.8)
     GameTooltip:Show()
   end)
@@ -150,16 +154,20 @@ local function build()
   row = CreateFrame("Frame", nil, frame)
   row:SetPoint("BOTTOMLEFT", PAD, PAD)
   row:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-  row:SetHeight(SIZE)
+  row:SetHeight(I.rows() * (SIZE + GAP) - GAP)
   for i, spec in ipairs(ROW) do
     local b = smallButton(row, spec)
-    b:SetPoint("LEFT", (i - 1) * (SIZE + GAP), 0)
+    local r, c = math.floor((i - 1) / I.PER_ROW), (i - 1) % I.PER_ROW
+    b:SetPoint("TOPLEFT", c * (SIZE + GAP), -r * (SIZE + GAP))
     buttons[spec[1]] = b
   end
   ticker(frame)
 end
 
 function I.frames() return frame, buttons end
+
+-- How many rows of small buttons there are.
+function I.rows() return math.ceil(#ROW / I.PER_ROW) end
 
 -- Whether the mini recorder should be on screen. recorderShown: the Recorder window is open.
 function I.visible(s, recorderShown, closed)
@@ -188,7 +196,7 @@ function I.update()
   buttons.pause.icon:SetTexture(W.media(paused and "icon_resume" or "icon_pause"))
   buttons.pause.tip = paused and "Resume" or "Pause"
   if App.settings.indicator_buttons ~= false then
-    row:Show(); frame:SetHeight(26 + SIZE + PAD)
+    row:Show(); frame:SetHeight(26 + I.rows() * (SIZE + GAP) - GAP + PAD)
   else
     row:Hide(); frame:SetHeight(26)
   end

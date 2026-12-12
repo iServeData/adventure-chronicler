@@ -19,11 +19,15 @@
 --   ask     "1?<n>:<id>,<id>,..."         n = this ask's number (1-999); up to MAX_IDS quest numbers
 --   answer  "1=<n>:<id><s>,<id><s>,..."   s = d (done), l (in their log), n (not done); split across
 --                                         several messages when long
--- Anything else is ignored. Quest numbers are 1 to 9999999.
+--   notice  "1!<n>:<id>,<id>,..."         (0.5.0) I'm about to share these quests one by one (Share all)
+--   reply   "1+<n>:<id><a|x>"             (0.5.0) I accepted (a) or declined (x) one you shared
+--   version "1v0:<x.y.z>"                 (0.5.0) my add-on version, sent only with an ask or an answer
+-- Anything else is ignored; older versions ignore the 0.5.0 kinds. Quest numbers are 1 to 9999999.
 local _, ns = ...
 ns = ns or {}
 
-local QC = { answers = {}, allowed = {}, lastAsk = {}, asked = nil, askNo = 0, roster = {} }
+local QC = { answers = {}, allowed = {}, lastAsk = {}, asked = nil, askNo = 0, roster = {}, sharing = nil,
+             incoming = nil, newer = nil }
 ns.questcheck = QC
 
 QC.PREFIX = "ACQUEST"
@@ -37,6 +41,7 @@ QC.LABEL = { done = "Done", in_log = "Has it", not_done = "Not done", no_addon =
 
 function QC.reset()
   QC.answers, QC.allowed, QC.lastAsk, QC.asked, QC.askNo, QC.roster = {}, {}, {}, nil, 0, {}
+  QC.sharing, QC.incoming, QC.newer = nil, nil, nil
   QC.rewardCache = {}
   QC.detailCache = {}
 end
@@ -468,7 +473,33 @@ function QC.ask(api, now)
     local ok, why = send(api, msg, channel)
     if not ok then QC.asked = nil; return false, why end
   end
+  QC.sendVersion(api, channel)
   return true
+end
+
+-- ---------------------------------------------------------------- versions (0.5.0)
+
+-- This add-on's version, for the version line. nil in tests that load only this file.
+function QC.myVersion() return ns.App and ns.App.VERSION or nil end
+
+local function versionParts(v)
+  if type(v) ~= "string" or #v > 16 or not v:match("^%d+%.%d+%.%d+$") then return nil end
+  local a, b, c = v:match("^(%d+)%.(%d+)%.(%d+)$")
+  return { tonumber(a), tonumber(b), tonumber(c) }
+end
+QC.versionParts = versionParts
+
+-- Whether version a is newer than version b ("0.5.1" > "0.5.0"). false when either isn't x.y.z.
+function QC.newerThan(a, b)
+  local x, y = versionParts(a), versionParts(b)
+  if not x or not y then return false end
+  for i = 1, 3 do if x[i] ~= y[i] then return x[i] > y[i] end end
+  return false
+end
+
+function QC.sendVersion(api, channel)
+  local v = QC.myVersion()
+  if v and versionParts(v) then send(api, "1v0:" .. v, channel) end
 end
 
 -- Your answer to one ask: the messages to send.
@@ -492,9 +523,49 @@ function QC.onMessage(api, settings, now, prefix, msg, channel, sender, confirm)
   if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return "ignored" end
   local who = QC.senderKey(api, sender)   -- nil for you (you're not in your own list) and for strangers
   if not who then return "ignored" end
-  local kind, no, rest = msg:match("^1([%?=])(%d%d?%d?):(.*)$")
+  local kind, no, rest = msg:match("^1([%?=!%+v])(%d%d?%d?):(.*)$")
   no = tonumber(no)
   if not kind or not no then return "ignored" end
+  if kind == "v" then
+    -- A newer version in your party: noted once, for the one chat line (0.5.0).
+    local mine = QC.myVersion()
+    if mine and QC.newerThan(rest, mine) and (not QC.newer or QC.newerThan(rest, QC.newer)) then
+      QC.newer = rest
+      return "newer"
+    end
+    return "ignored"
+  end
+  if kind == "!" then
+    -- Share all is coming (0.5.0): remember which quests, so the review window can list them.
+    if settings.party_share_notice == false then return "ignored" end
+    local ids = parseIds(rest)
+    if not ids then return "ignored" end
+    local inc = QC.incoming
+    if inc and inc.from == who and inc.no == no then
+      for _, id in ipairs(ids) do
+        if not inc.state[id] then inc.ids[#inc.ids + 1] = id; inc.state[id] = "coming" end
+      end
+      return "notice_more"
+    end
+    QC.incoming = { from = who, no = no, at = now, ids = {}, state = {}, titles = {} }
+    for _, id in ipairs(ids) do
+      if not QC.incoming.state[id] then
+        QC.incoming.ids[#QC.incoming.ids + 1] = id; QC.incoming.state[id] = "coming"
+      end
+    end
+    return "notice"
+  end
+  if kind == "+" then
+    -- Someone took or turned down a quest from your Share all (0.5.0).
+    local sh = QC.sharing
+    if not sh or no ~= sh.no then return "ignored" end
+    local id, a = rest:match("^(%d+)([ax])$")
+    id = tonumber(id)
+    if not id or not sh.want[id] then return "ignored" end
+    sh.replies[id] = sh.replies[id] or {}
+    sh.replies[id][who] = a == "a" and "accepted" or "declined"
+    return "reply"
+  end
   if kind == "?" then
     if not settings.party_quest_answers then return "ignored" end
     local ids = parseIds(rest)
@@ -502,7 +573,9 @@ function QC.onMessage(api, settings, now, prefix, msg, channel, sender, confirm)
     if QC.lastAsk[who] and now - QC.lastAsk[who] < QC.ANSWER_COOLDOWN then return "ignored" end
     QC.lastAsk[who] = now
     local reply = function()
-      for _, m in ipairs(QC.answerMessages(api, no, ids)) do send(api, m, QC.channel(api) or channel) end
+      local msgs = QC.answerMessages(api, no, ids)
+      for _, m in ipairs(msgs) do send(api, m, QC.channel(api) or channel) end
+      if #msgs > 0 then QC.sendVersion(api, QC.channel(api) or channel) end
     end
     if settings.party_quest_ask_first and not QC.allowed[who] then
       if confirm then confirm(who, #ids, function() QC.allowed[who] = true; reply() end) end
@@ -531,7 +604,10 @@ end
 -- Someone left: forget their answers. Left the group: forget everything.
 function QC.onRoster(api)
   local members = QC.members(api)
-  if #members == 0 then QC.answers, QC.allowed, QC.lastAsk, QC.asked = {}, {}, {}, nil; return end
+  if #members == 0 then
+    QC.answers, QC.allowed, QC.lastAsk, QC.asked, QC.sharing = {}, {}, {}, nil, nil
+    return
+  end
   local keep = {}
   for _, m in ipairs(members) do keep[m] = true end
   for who in pairs(QC.answers) do if not keep[who] then QC.answers[who] = nil end end
@@ -593,19 +669,142 @@ function QC.share(api, id)
   return true
 end
 
--- The rows grouped by zone (0.4.4), in quest log order: { { zone, rows = {...}, share = n } ... }.
--- share: how many quests in the zone someone who answered hasn't done.
+-- Whether Share helps for this row (0.5.0): you're in a group, the game lets it be shared, and at least one
+-- member might still take it. Members who answered Done or Has it (or whom the game shows with it) don't need
+-- it; a member with no answer might, since without the add-on we can't tell.
+function QC.worthSharing(q)
+  if q.pushable ~= true or #q.members == 0 then return false end
+  for _, m in ipairs(q.members) do
+    if m.status == "not_done" or m.status == "no_addon" then return true end
+  end
+  return false
+end
+
+-- The rows grouped by zone (0.4.4), in quest log order: { { zone, rows = {...}, share = n, shareIds } ... }.
+-- share: how many quests in the zone someone who answered hasn't done. shareIds (0.5.0): those of them the
+-- game lets you share, for Share all.
 function QC.groups(list)
   local out, at = {}, {}
   for _, q in ipairs(list) do
     local z = q.zone or "Other quests"
-    if not at[z] then at[z] = #out + 1; out[#out + 1] = { zone = z, rows = {}, share = 0 } end
+    if not at[z] then at[z] = #out + 1; out[#out + 1] = { zone = z, rows = {}, share = 0, shareIds = {} } end
     local g = out[at[z]]
     g.rows[#g.rows + 1] = q
-    if #q.share > 0 then g.share = g.share + 1 end
+    if #q.share > 0 then
+      g.share = g.share + 1
+      if q.pushable == true then g.shareIds[#g.shareIds + 1] = q.id end
+    end
   end
   return out
 end
+
+-- ---------------------------------------------------------------- Share all (0.5.0)
+-- The game shares one quest per press of Share, so Share all is a short list you go through: each press of
+-- Share next shares the next one. Before the first, your party's add-ons get a notice listing the quests, so
+-- they can open a window to review and accept them one at a time. Nothing is shared on its own.
+
+QC.shareNo = 0
+
+-- Starts Share all for these quests (ids, titles by id). Returns true, or false and why.
+function QC.startShareAll(api, zone, ids, titles)
+  local channel = QC.channel(api)
+  if not channel then return false, "alone" end
+  if type(ids) ~= "table" or #ids == 0 then return false, "empty" end
+  QC.shareNo = QC.shareNo % 999 + 1
+  local sh = { no = QC.shareNo, zone = zone, ids = {}, titles = titles or {}, at = 0, want = {}, replies = {} }
+  for _, id in ipairs(ids) do
+    if #sh.ids < QC.MAX_IDS and not sh.want[id] then sh.ids[#sh.ids + 1] = id; sh.want[id] = true end
+  end
+  local parts = {}
+  for _, id in ipairs(sh.ids) do parts[#parts + 1] = tostring(id) end
+  for _, msg in ipairs(pack("1!" .. sh.no .. ":", parts)) do
+    local ok, why = send(api, msg, channel)
+    if not ok then return false, why end
+  end
+  QC.sharing = sh
+  return true
+end
+
+-- The next quest Share next would share, or nil when the list is done.
+function QC.nextShare()
+  local sh = QC.sharing
+  if not sh then return nil end
+  return sh.ids[sh.at + 1]
+end
+
+-- Shares the next quest in the list (one press, one quest). Returns the id and true, or the id, false and why.
+-- A quest that can't be shared any more is skipped over on the same press.
+function QC.shareNext(api)
+  local sh = QC.sharing
+  if not sh then return nil, false, "none" end
+  local id = sh.ids[sh.at + 1]
+  if not id then return nil, false, "done" end
+  sh.at = sh.at + 1
+  local ok, why = QC.share(api, id)
+  return id, ok, why
+end
+
+function QC.stopSharing() QC.sharing = nil end
+
+-- ---------------------------------------------------------------- Shared with you (0.5.0)
+-- From a party member's Share all notice. "coming" until the game offers it (the quest window opens with
+-- it: QUEST_DETAIL), then "here"; "accepted" or "declined" after. Accept and Decline in our window call the
+-- game's own AcceptQuest and DeclineQuest, only on your press, and only for the quest the game is offering.
+
+-- The game is offering you a quest (QUEST_DETAIL). Returns true when it's one from the notice.
+function QC.offered(_, id, title)
+  local inc = QC.incoming
+  id = tonumber(id)
+  if not inc or not id or not inc.state[id] then return false end
+  for k, st in pairs(inc.state) do if st == "here" and k ~= id then inc.state[k] = "coming" end end
+  if inc.state[id] == "coming" or inc.state[id] == "closed" then inc.state[id] = "here" end
+  if title and title ~= "" then inc.titles[id] = title end
+  inc.current = id
+  return true
+end
+
+-- The quest window closed (QUEST_FINISHED) without an answer from us: it can be shared again.
+function QC.offerClosed()
+  local inc = QC.incoming
+  if not inc or not inc.current then return end
+  if inc.state[inc.current] == "here" then inc.state[inc.current] = "closed" end
+  inc.current = nil
+end
+
+local function replyTo(api, id, a)
+  local inc = QC.incoming
+  local channel = QC.channel(api)
+  if inc and channel then send(api, "1+" .. inc.no .. ":" .. id .. a, channel) end
+end
+
+-- You accepted a quest (QUEST_ACCEPTED, any way you did it). Tells the sharer when it was one of theirs.
+function QC.onAccepted(api, id)
+  local inc = QC.incoming
+  id = tonumber(id)
+  if not inc or not id or not inc.state[id] or inc.state[id] == "accepted" then return false end
+  inc.state[id] = "accepted"
+  if inc.current == id then inc.current = nil end
+  replyTo(api, id, "a")
+  return true
+end
+
+-- Accept or Decline pressed in the Shared quests window. Only for the quest the game is offering now.
+function QC.answerOffer(api, id, accept)
+  local inc = QC.incoming
+  if not inc or inc.current ~= id or inc.state[id] ~= "here" then return false, "not_here" end
+  local f = accept and api.AcceptQuest or api.DeclineQuest
+  if not f then return false, "unsupported" end
+  local ok = pcall(f)
+  if not ok then return false, "failed" end
+  if not accept then
+    inc.state[id] = "declined"
+    inc.current = nil
+    replyTo(api, id, "x")
+  end   -- an accept is marked when the game says so (QUEST_ACCEPTED)
+  return true
+end
+
+function QC.clearIncoming() QC.incoming = nil end
 
 -- Counts per group member over the rows (0.4.4): { { name, done, in_log, not_done, no_addon } ... }.
 function QC.counts(list, members)

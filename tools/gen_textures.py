@@ -293,6 +293,29 @@ def ic_review(d):
         d.line(S((26, y), (48, y)), fill=GOLD, width=w(3))
 
 
+def ic_quest_check(d):
+    # the quest page with a check mark (Quest check, 0.5.0)
+    d.rounded_rectangle(S((10, 8), (42, 52)), radius=w(4), outline=GOLD, width=w(4))
+    for y in (20, 29):
+        d.line(S((17, y), (35, y)), fill=GOLD, width=w(3))
+    d.line(S((30, 42), (39, 51)), fill=GOLD_HI, width=w(6))
+    d.line(S((38, 51), (56, 28)), fill=GOLD_HI, width=w(6))
+
+
+def ic_settings(d):
+    # a gear (Settings, 0.5.0)
+    c = 32 * SS
+    teeth = []
+    for k in range(8):
+        a0 = math.pi * 2 * k / 8
+        for da, r in ((-0.22, 17), (-0.15, 25), (0.15, 25), (0.22, 17)):
+            teeth.append((c + r * SS * math.cos(a0 + da), c + r * SS * math.sin(a0 + da)))
+        teeth.append((c + 17 * SS * math.cos(a0 + 0.39), c + 17 * SS * math.sin(a0 + 0.39)))
+    d.polygon(teeth, fill=GOLD)
+    d.ellipse(S((22, 22), (42, 42)), fill=(40, 30, 20, 255))
+    d.ellipse(S((26, 26), (38, 38)), outline=GOLD_HI, width=w(3))
+
+
 ICONS = {
     "icon_instance": ic_instance, "icon_encounter": ic_encounter, "icon_bookmark": ic_bookmark,
     "icon_zone": ic_zone, "icon_quest": ic_quest, "icon_item": ic_item, "icon_pvp": ic_pvp,
@@ -300,6 +323,7 @@ ICONS = {
     "icon_other": ic_other, "icon_clock": ic_clock, "icon_stop": ic_stop, "icon_export": ic_export,
     "icon_add_note": ic_add_note, "icon_close": ic_close,
     "icon_pause": ic_pause, "icon_resume": ic_resume, "icon_review": ic_review,
+    "icon_quest_check": ic_quest_check, "icon_settings": ic_settings,
 }
 
 
