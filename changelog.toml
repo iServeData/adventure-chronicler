@@ -29,6 +29,11 @@ kind = "new"
 text = "When a party member presses Share all you get a notice with Review them or Not now. Review them lists their quests; the one the game is offering now shows Here now with Accept and Decline, the same as the game's own quest window. There is no Accept all. You can turn the notice off in Settings, Privacy."
 
 [[release.change]]
+area = "Quests"
+kind = "improved"
+text = "Party quests lists its zones A to Z (\"The\" counts) instead of the game's order, which puts the zone you're in first. Each zone's quests stay in quest log order."
+
+[[release.change]]
 area = "Recorder"
 kind = "new"
 text = "The mini recorder's small buttons are on two rows and include Quests (Quest check) and Settings."

@@ -680,7 +680,7 @@ function QC.worthSharing(q)
   return false
 end
 
--- The rows grouped by zone (0.4.4), in quest log order: { { zone, rows = {...}, share = n, shareIds } ... }.
+-- The rows grouped by zone (0.4.4), zones A to Z (0.5.0): { { zone, rows = {...}, share = n, shareIds } ... }.
 -- share: how many quests in the zone someone who answered hasn't done. shareIds (0.5.0): those of them the
 -- game lets you share, for Share all.
 function QC.groups(list)
@@ -695,6 +695,15 @@ function QC.groups(list)
       if q.pushable == true then g.shareIds[#g.shareIds + 1] = q.id end
     end
   end
+  -- A to Z by the zone's full name (0.5.0; "The" counts), not the game's order, which puts the zone you're in
+  -- first. Quests without a zone come last. Each zone's quests stay in quest log order.
+  table.sort(out, function(a, b)
+    local ao, bo = a.zone == "Other quests", b.zone == "Other quests"
+    if ao ~= bo then return bo end
+    local al, bl = a.zone:lower(), b.zone:lower()
+    if al ~= bl then return al < bl end
+    return a.zone < b.zone
+  end)
   return out
 end
 

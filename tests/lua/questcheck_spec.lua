@@ -142,8 +142,9 @@ describe("Quest check", function()
     local list, members = QC.rows(api)
     local groups = QC.groups(list)
     assert.are.equal(2, #groups)
-    assert.are.equal("Fixture Vale", groups[1].zone); assert.are.equal(0, groups[1].share)
-    assert.are.equal("Fixture Hills", groups[2].zone); assert.are.equal(1, groups[2].share)
+    -- 0.5.0: zones A to Z, not the game's order.
+    assert.are.equal("Fixture Hills", groups[1].zone); assert.are.equal(1, groups[1].share)
+    assert.are.equal("Fixture Vale", groups[2].zone); assert.are.equal(0, groups[2].share)
     local c = QC.counts(list, members)
     assert.are.same({ name = "Fixturea", done = 1, in_log = 0, not_done = 1, no_addon = 0 }, c[1])
     assert.are.same({ name = "Fixtureb", done = 0, in_log = 0, not_done = 0, no_addon = 2 }, c[2])
@@ -307,6 +308,13 @@ describe("Quest check", function()
       { id = 2, zone = "Fixture Vale", share = { "Fixturea" }, pushable = false, members = {} },
       { id = 3, zone = "Fixture Vale", share = {}, pushable = true, members = {} } })
     assert.are.same({ 1 }, groups[1].shareIds)
+    local names = {}
+    for _, g in ipairs(QC.groups({ { id = 1, zone = "The Hinterlands", share = {}, members = {} },
+      { id = 2, share = {}, members = {} }, { id = 3, zone = "Badlands", share = {}, members = {} },
+      { id = 4, zone = "stranglethorn Vale", share = {}, members = {} },
+      { id = 5, zone = "Arathi Highlands", share = {}, members = {} } })) do names[#names + 1] = g.zone end
+    assert.are.same({ "Arathi Highlands", "Badlands", "stranglethorn Vale", "The Hinterlands", "Other quests" },
+      names)
     assert.are.equal(2, groups[1].share)
   end)
 

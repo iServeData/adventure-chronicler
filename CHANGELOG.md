@@ -7,6 +7,7 @@ Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not t
 - **Improved** (Quests): Quest check shows Share only when you're in a group and someone might still take the quest. It goes away once everyone who answered has done it or already has it. A quest the game won't let you share now says so.
 - **New** (Quests): A zone with two or more quests to share has a Share all button. It first tells your party's add-ons which quests are coming, then shows a sharing bar: each press of Share next shares one quest, since the game shares one at a time. Stop ends it.
 - **New** (Quests): When a party member presses Share all you get a notice with Review them or Not now. Review them lists their quests; the one the game is offering now shows Here now with Accept and Decline, the same as the game's own quest window. There is no Accept all. You can turn the notice off in Settings, Privacy.
+- **Improved** (Quests): Party quests lists its zones A to Z ("The" counts) instead of the game's order, which puts the zone you're in first. Each zone's quests stay in quest log order.
 - **New** (Recorder): The mini recorder's small buttons are on two rows and include Quests (Quest check) and Settings.
 - **New** (Quests): When a party member has a newer Adventure Chronicler, one line in chat says so and where to download it. Only the version number is sent, and only with an Ask my party or an answer.
 

@@ -13,6 +13,8 @@ ns.CHANGELOG = {
         text = "A zone with two or more quests to share has a Share all button. It first tells your party's add-ons which quests are coming, then shows a sharing bar: each press of Share next shares one quest, since the game shares one at a time. Stop ends it." },
       { kind = "New", area = "Quests",
         text = "When a party member presses Share all you get a notice with Review them or Not now. Review them lists their quests; the one the game is offering now shows Here now with Accept and Decline, the same as the game's own quest window. There is no Accept all. You can turn the notice off in Settings, Privacy." },
+      { kind = "Improved", area = "Quests",
+        text = "Party quests lists its zones A to Z (\"The\" counts) instead of the game's order, which puts the zone you're in first. Each zone's quests stay in quest log order." },
       { kind = "New", area = "Recorder",
         text = "The mini recorder's small buttons are on two rows and include Quests (Quest check) and Settings." },
       { kind = "New", area = "Quests",
