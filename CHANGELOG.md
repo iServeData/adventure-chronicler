@@ -2,6 +2,10 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.4.9 · 2026-12-12 · Collapse all zones in Quest check (prototype, unreleased)
+
+- **New** (Quests): Quest check has a Collapse all button above the zones in Party quests once your log covers two or more zones. When every zone is folded it reads Expand all. Clicking one zone's heading still folds or opens just that zone.
+
 ## 0.4.8 · 2026-12-10 · Quest popups in Review, and moving kept popups (prototype, unreleased)
 
 - **Improved** (Review): Hovering a quest in the details panel shows the same parchment quest popup as Quest check. A quest still in your log shows the game's details; one you've turned in or dropped shows what the session recorded: its text, objectives, the rewards offered and the XP and money you got.

@@ -8,6 +8,17 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.4.9"
+date = "2026-12-12"
+status = "prototype"
+title = "Collapse all zones in Quest check"
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Quest check has a Collapse all button above the zones in Party quests once your log covers two or more zones. When every zone is folded it reads Expand all. Clicking one zone's heading still folds or opens just that zone."
+
+[[release]]
 version = "0.4.8"
 date = "2026-12-10"
 status = "prototype"

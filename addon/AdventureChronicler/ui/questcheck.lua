@@ -8,7 +8,7 @@ ns.ui = ns.ui or {}
 local U = {}
 ns.ui.questcheck = U
 
-local f, input, results, askButton, askNote, scroll, body, empty, summary
+local f, input, results, askButton, askNote, scroll, body, empty, summary, allButton
 local rows, heads = {}, {}
 U.collapsed = {}   -- zone -> true while folded (0.4.4); kept for the session
 local COLOUR = { done = "8fd18f", in_log = "e0c070", not_done = "f0e6cf", no_addon = "a89880" }
@@ -122,7 +122,20 @@ local function refresh()
     y = (tonumber(summary:GetStringHeight()) or 16) + 10
   end
   local n = 0
-  for gi, g in ipairs(QC().groups(list)) do
+  local groups = QC().groups(list)
+  -- Collapse all / Expand all (0.4.9): above the list once there are two or more zones. It reads
+  -- Expand all only when every zone is folded.
+  local allFolded = #groups > 0
+  for _, g in ipairs(groups) do if not U.collapsed[g.zone] then allFolded = false end end
+  U.allFolded = allFolded
+  if #groups > 1 then allButton:Show() else allButton:Hide() end
+  allButton:SetText(allFolded and "Expand all" or "Collapse all")
+  local listTop = #groups > 1 and -266 or -238
+  if U.listTop ~= listTop then
+    U.listTop = listTop
+    scroll:SetPoint("TOPLEFT", 20, listTop)
+  end
+  for gi, g in ipairs(groups) do
     local h = head(gi)
     h.zone = g.zone
     h:ClearAllPoints()
@@ -222,6 +235,9 @@ local function build()
   askNote = W().text(f, "body", 11, W().MUTED)
   askNote:SetPoint("TOPLEFT", 20, -208); askNote:SetPoint("RIGHT", -20, 0)
   askNote:SetJustifyH("LEFT")
+  allButton = W().button(f, "Collapse all", 110, function() U.toggleAll() end, "dark", 22)
+  allButton:SetPoint("TOPRIGHT", -34, -238)
+  allButton:Hide()
   scroll, body = W().scroll(f, 490, 196)
   summary = W().text(body, "body", 12, W().CREAM)
   summary:SetJustifyH("LEFT")
@@ -270,6 +286,18 @@ function U.open(query)
   if query and query ~= "" then input:SetText(query); runSelf() end
   refresh()
 end
+
+-- Fold every zone, or open them all again when every one is already folded.
+function U.toggleAll()
+  local list = QC().rows(App().ctx.api)
+  local groups = QC().groups(list)
+  local fold = not U.allFolded
+  for _, g in ipairs(groups) do U.collapsed[g.zone] = fold or nil end
+  refresh()
+end
+
+-- For the load test: whether Collapse all / Expand all shows, and what it says.
+function U.allButton() return allButton and allButton:IsShown() ~= false, allButton and allButton.label:GetText() end
 
 function U.results() return results and results:GetText() end
 

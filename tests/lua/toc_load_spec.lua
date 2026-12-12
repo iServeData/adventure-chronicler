@@ -205,7 +205,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.4.8", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.4.9", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -332,6 +332,33 @@ describe("addon load (stubbed)", function()
       assert.is_true((ns.questcheck.share(ns.App.ctx.api, 202)))
       assert.equal(1, pushed)
       _G.IsInGroup = nil
+      -- 0.4.9: Collapse all / Expand all shows with two or more zones and folds or opens them together.
+      assert.is_false((ns.ui.questcheck.allButton()))   -- one zone: no button
+      local entries = { { isHeader = true, title = "Fixture Vale" },
+        { questID = 202, title = "Fixture Wolves", level = 10, questLogIndex = 2 },
+        { isHeader = true, title = "Fixture Ridge" },
+        { questID = 203, title = "Fixture Stones", level = 11, questLogIndex = 4 } }
+      _G.C_QuestLog.GetNumQuestLogEntries = function() return #entries end
+      _G.C_QuestLog.GetInfo = function(i) return entries[i] end
+      ns.questcheck.rewardCache = {}
+      ns.ui.questcheck.collapsed = {}
+      ns.ui.questcheck.refresh()
+      local allShown, label = ns.ui.questcheck.allButton()
+      assert.is_true(allShown); assert.equal("Collapse all", label)
+      assert.equal(2, #ns.ui.questcheck.shown())
+      ns.ui.questcheck.toggleAll()
+      assert.equal("Expand all", select(2, ns.ui.questcheck.allButton()))
+      assert.equal(0, #ns.ui.questcheck.shown())
+      assert.same({ "+ Fixture Vale  |cffa898801 quest|r", "+ Fixture Ridge  |cffa898801 quest|r" },
+        ns.ui.questcheck.zones())
+      ns.ui.questcheck.collapsed["Fixture Vale"] = nil   -- one opened by hand: back to Collapse all
+      ns.ui.questcheck.refresh()
+      assert.equal("Collapse all", select(2, ns.ui.questcheck.allButton()))
+      ns.ui.questcheck.toggleAll()
+      assert.equal("Expand all", select(2, ns.ui.questcheck.allButton()))
+      ns.ui.questcheck.toggleAll()
+      assert.equal(2, #ns.ui.questcheck.shown())
+      ns.ui.questcheck.collapsed = {}
       _G.C_QuestLog, _G.QuestLogPushQuest = nil, nil
       -- The themed answer prompt (0.4.4) in place of the game's plain popup.
       local went = 0
@@ -389,7 +416,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.4.8", ns.ui.whatsnew.current().version)
+      assert.equal("0.4.9", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

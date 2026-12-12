@@ -4,6 +4,13 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.4.9", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Collapse all zones in Quest check",
+    changes = {
+      { kind = "New", area = "Quests",
+        text = "Quest check has a Collapse all button above the zones in Party quests once your log covers two or more zones. When every zone is folded it reads Expand all. Clicking one zone's heading still folds or opens just that zone." },
+    },
+  },
   { version = "0.4.8", date = "2026-12-10", status = "prototype, unreleased",
     title = "Quest popups in Review, and moving kept popups",
     changes = {
