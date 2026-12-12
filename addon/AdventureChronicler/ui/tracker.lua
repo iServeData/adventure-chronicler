@@ -251,8 +251,9 @@ local function row(i)
     T().focus(App().ctx.api, r.questId)
     U.refresh()
   end)
-  -- 0.6.5: pin, with Track this zone's quests on: a pinned quest stays tracked in every zone.
-  r.pin = iconButton(r, "icon_pin", { "Pin", "Pinned quests stay tracked when you change zone. Click again to unpin." },
+  -- 0.6.5: pin; with Track this zone's quests on, a pinned quest stays tracked in every zone.
+  r.pin = iconButton(r, "icon_pin", { "Pin", "Pinned quests stay tracked when you change zone with Track this "
+    .. "zone's quests on. Click again to unpin." },
     function()
       T().togglePin(App().pins, r.questId)
       U.refresh()
@@ -567,7 +568,7 @@ function U.draw(again)
   local bottoms = {}           -- each row's bottom, to count the ones below the view
   local canMap = s.tracker_map == true and T().canMap(api)
   local canFocus = T().canFocus(api)
-  local canPin = s.tracker_zone == true and T().canZone(api)
+  local canPin = T().canTrack(api)   -- 0.6.6: always, whether or not Track this zone's quests is on
   local shareColumn = s.tracker_share == true and channel ~= nil
   local focused = T().focused(api)
   for i, q in ipairs(list) do

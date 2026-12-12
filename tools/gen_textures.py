@@ -347,6 +347,12 @@ def ic_pin(d):
     d.line(S((32, 36), (32, 60)), fill=GOLD, width=w(4))
 
 
+def ic_track(d):
+    # a tick: the quest is on the game's watch list
+    d.line(S((10, 34), (26, 50)), fill=GOLD_HI, width=w(7))
+    d.line(S((26, 50), (54, 14)), fill=GOLD_HI, width=w(7))
+
+
 WHITE = (255, 255, 255, 255)
 
 
@@ -388,7 +394,7 @@ ICONS = {
     "icon_pause": ic_pause, "icon_resume": ic_resume, "icon_review": ic_review,
     "icon_quest_check": ic_quest_check, "icon_settings": ic_settings,
     "icon_map": ic_map, "icon_share": ic_share, "icon_focus": ic_focus,
-    "icon_pin": ic_pin,
+    "icon_pin": ic_pin, "icon_track": ic_track,
 }
 
 

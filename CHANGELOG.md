@@ -2,6 +2,12 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.6 · 2026-12-12 · Quest check: icons like the tracker's, the turn-in mark and Pin everywhere (prototype, unreleased)
+
+- **Improved** (Quests): Quest check shows icons in place of the Track and Share buttons, the same as the tracker's, from the right: Focus, Pin, Map, Share, then a Track tick. Bright is on, faint is off, and the columns line up.
+- **New** (Quests): Quest check shows the game's gold turn-in mark before a finished quest's title, as the tracker does.
+- **Improved** (Quests): Pin shows on every tracked quest whether or not Track this zone's quests is on. A pin keeps the quest tracked on zone changes while that setting is on.
+
 ## 0.6.5 · 2026-12-12 · Quest tracker: zone tracking, pins, failed quests and the game's colours (prototype, unreleased)
 
 - **New** (Quests): Track this zone's quests, off by default: when you enter a zone its quests are tracked and the rest untracked, keeping your focused and pinned quests. This zone is the game's own answer, the quests on your current map.

@@ -65,6 +65,26 @@ local function questHover(btn, q)
   end)
 end
 
+local ICON = 18
+local function iconButton(parent, tex, lines, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(ICON, ICON)
+  b:SetNormalTexture(W().media(tex))
+  b:SetHighlightTexture(W().media("button_glow"), "ADD")
+  b:SetScript("OnClick", onClick)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    for k, l in ipairs(lines) do
+      if k == 1 then GameTooltip:SetText(l, 1, 0.82, 0, 1, true) else GameTooltip:AddLine(l, 0.94, 0.9, 0.81, true) end
+    end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
+local function TR() return ns.tracker end
+
 local function row(i)
   if rows[i] then return rows[i] end
   local r = CreateFrame("Frame", nil, body)
@@ -77,27 +97,46 @@ local function row(i)
   r.who = W().text(r, "body", 12, W().CREAM)
   r.who:SetJustifyH("LEFT")
   -- Share (0.4.4): the quest log's own Share, from here. The game offers it to each member to accept.
-  r.shareBtn = W().button(r, "Share", 64, function()
+  -- 0.6.6: icons in place of buttons, the same as the tracker's, from the right: Focus, Pin, Map, Share,
+  -- then Track. Bright is on, faint is off; a column stays empty where a quest can't use it.
+  r.shareBtn = iconButton(r, "icon_share", { "Share with your party" }, function()
     local ok, why = QC().share(App().ctx.api, r.questId)
     if ok then App().print("Shared " .. (r.questTitle or "the quest") .. " with your party.")
     else App().print(why == "alone" and "Join a party to share." or "This quest can't be shared.") end
-  end, "dark", 20)
-  r.shareBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+  end)
   -- Track (0.6.0): puts the quest on the game's watch list or takes it off; both trackers show it.
-  r.trackBtn = W().button(r, "Track", 72, function() U.track(r) end, "dark", 20)
-  r.trackBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+  r.trackBtn = iconButton(r, "icon_track", { "Track", "Bright when the quest is tracked. Click to track or untrack." },
+    function() U.track(r) end)
+  r.mapBtn = iconButton(r, "icon_map", { "Show on the map" }, function()
+    if not TR().openMap(App().ctx.api, r.questId) then
+      App().print("The map can't open to this quest on this client.")
+    end
+  end)
+  r.pinBtn = iconButton(r, "icon_pin", { "Pin", "Pinned quests stay tracked when you change zone with Track this "
+    .. "zone's quests on. Click again to unpin." }, function()
+    TR().togglePin(App().pins, r.questId)
+    U.refresh()
+    if ns.ui.tracker then ns.ui.tracker.refresh() end
+  end)
+  r.focusBtn = iconButton(r, "icon_focus", { "Focus", "The game's arrow and map pin follow the focused quest. "
+    .. "Click again to stop." }, function()
+    TR().focus(App().ctx.api, r.questId)
+    U.refresh()
+    if ns.ui.tracker then ns.ui.tracker.refresh() end
+  end)
+  -- The game's gold turn-in mark before a finished quest's title, as in the tracker (0.6.6).
+  r.mark = W().text(r.head, "body", 14, { 1, 0.82, 0 })
+  r.mark:SetPoint("LEFT", 0, 0); r.mark:SetText("?"); r.mark:Hide()
   rows[i] = r
   return r
 end
 
 local function esc(s) return (tostring(s or ""):gsub("|", "||")) end
 
-local function TR() return ns.tracker end
-
 local function paintTrack(r)
   local on = TR().isWatched(App().ctx.api, r.questId, r.questIndex) == true
-  r.trackBtn:SetText(on and "Tracked" or "Track")
-  W().restyle(r.trackBtn, on and "gold" or "dark")
+  r.tracked = on
+  r.trackBtn:SetAlpha(on and 1 or 0.35)
 end
 
 function U.setZone(quests, want)
@@ -225,6 +264,13 @@ local function refresh()
   local api = App().ctx.api
   local list, members = QC().rows(api)
   local channel = QC().channel(api)
+  local canTrack, canMap, canFocus = TR().canTrack(api), TR().canMap(api), TR().canFocus(api)
+  local focused = canFocus and TR().focused(api) or nil
+  local mine = {}   -- your own log, for the turn-in mark on finished quests
+  if ns.capture and ns.capture.quests and ns.capture.quests.readLog then
+    local ok, log = pcall(ns.capture.quests.readLog, api)
+    if ok and type(log) == "table" then mine = log end
+  end
   for _, r in ipairs(rows) do r:Hide() end
   for _, h in ipairs(heads) do h:Hide() end
   local y = 0
@@ -278,21 +324,20 @@ local function refresh()
     -- Track all and Untrack all show only when they'd change something; they sit left of Share all.
     h.quests = {}
     for _, q in ipairs(g.rows) do if q.index then h.quests[#h.quests + 1] = { id = q.id, index = q.index } end end
-    local canTrack = TR().canTrack(api)
     h.canTrackAll = canTrack and TR().wouldChange(api, h.quests, true) > 0
     h.canUntrackAll = canTrack and TR().wouldChange(api, h.quests, false) > 0
-    local anchor, x = h, 0
-    if h.canShareAll then anchor, x = h.shareAll, -6 end
+    local anchor, gap = h, 0
+    if h.canShareAll then anchor, gap = h.shareAll, -6 end
     h.untrackAll:SetShown(h.canUntrackAll)
     if h.canUntrackAll then
       h.untrackAll:ClearAllPoints()
-      h.untrackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", x, anchor == h and 1 or 0)
-      anchor, x = h.untrackAll, -6
+      h.untrackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", gap, anchor == h and 1 or 0)
+      anchor, gap = h.untrackAll, -6
     end
     h.trackAll:SetShown(h.canTrackAll)
     if h.canTrackAll then
       h.trackAll:ClearAllPoints()
-      h.trackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", x, anchor == h and 1 or 0)
+      h.trackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", gap, anchor == h and 1 or 0)
     end
     h:Show()
     y = y + 26
@@ -303,18 +348,35 @@ local function refresh()
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 10, -y); r:SetPoint("RIGHT", body, "RIGHT", 0, 0)
         r.questId, r.questTitle = q.id, q.title
+        local done = mine[q.id] ~= nil and mine[q.id].complete == true
+        r.mark:SetShown(done); r.finished = done
+        r.title:ClearAllPoints(); r.title:SetPoint("LEFT", done and 12 or 0, 0)
+        r.title:SetWidth(0)   -- a reused row: back to its natural width before measuring
         r.title:SetText(esc(q.title) .. "  |cffa89880" .. q.id .. "|r")
-        r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4))
+        r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4 + (done and 12 or 0)))
         questHover(r.head, q)
         -- Share (0.5.0) only where it can help: in a group, shareable, and someone might still take it.
         r.canShare = channel ~= nil and QC().worthSharing(q)
-        r.shareBtn:SetShown(r.canShare)
         r.questIndex = q.index
-        r.trackBtn:ClearAllPoints()
-        if r.canShare then r.trackBtn:SetPoint("RIGHT", r.shareBtn, "LEFT", -6, 0)
-        else r.trackBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0) end
-        r.trackBtn:SetShown(TR().canTrack(api))
-        paintTrack(r)
+        local x = 0
+        local function slot(btn, on, shown)
+          btn:SetShown(on and shown)
+          if on then btn:ClearAllPoints(); btn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 6 end
+        end
+        slot(r.focusBtn, canFocus, true)
+        if canFocus then r.focusBtn:SetAlpha(focused == q.id and 1 or 0.35) end
+        slot(r.pinBtn, canTrack, true)
+        if canTrack then r.pinBtn:SetAlpha(TR().isPinned(App().pins, q.id) and 1 or 0.35) end
+        slot(r.mapBtn, canMap, true)
+        slot(r.shareBtn, channel ~= nil, r.canShare)
+        slot(r.trackBtn, canTrack, true)
+        if canTrack then paintTrack(r) end
+        -- A long title stops before the icons and ends in "...".
+        local room = (tonumber(body:GetWidth()) or 0) - 10 - x - 8
+        local want = (tonumber(r.title:GetStringWidth()) or 200) + (done and 12 or 0)
+        if room > 60 and want > room then
+          r.title:SetWidth(room - (done and 12 or 0)); r.head:SetWidth(room)
+        end
         local top = 21
         local bits = {}
         for _, m in ipairs(q.members) do
@@ -463,6 +525,16 @@ end
 function U.shareAllShown()
   local out = {}
   for _, h in ipairs(heads) do if h:IsShown() ~= false and h.text:GetText() then out[#out + 1] = h.canShareAll end end
+  return out
+end
+function U.rowIcons()
+  local out = {}
+  for _, r in ipairs(rows) do
+    if r:IsShown() ~= false and r.title:GetText() then
+      out[#out + 1] = { track = r.trackBtn:IsShown() ~= false and r.tracked == true, pin = r.pinBtn:IsShown() ~= false,
+                        share = r.shareBtn:IsShown() ~= false, finished = r.finished == true }
+    end
+  end
   return out
 end
 function U.trackAllShown()

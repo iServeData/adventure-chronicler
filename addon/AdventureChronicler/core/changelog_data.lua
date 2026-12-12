@@ -4,6 +4,17 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.6", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest check: icons like the tracker's, the turn-in mark and Pin everywhere",
+    changes = {
+      { kind = "Improved", area = "Quests",
+        text = "Quest check shows icons in place of the Track and Share buttons, the same as the tracker's, from the right: Focus, Pin, Map, Share, then a Track tick. Bright is on, faint is off, and the columns line up." },
+      { kind = "New", area = "Quests",
+        text = "Quest check shows the game's gold turn-in mark before a finished quest's title, as the tracker does." },
+      { kind = "Improved", area = "Quests",
+        text = "Pin shows on every tracked quest whether or not Track this zone's quests is on. A pin keeps the quest tracked on zone changes while that setting is on." },
+    },
+  },
   { version = "0.6.5", date = "2026-12-12", status = "prototype, unreleased",
     title = "Quest tracker: zone tracking, pins, failed quests and the game's colours",
     changes = {

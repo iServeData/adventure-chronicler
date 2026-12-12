@@ -249,7 +249,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.6.5", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.6", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -398,6 +398,12 @@ describe("addon load (stubbed)", function()
       ns.ui.questcheck.setZone({ { id = 202, index = 2 } }, true)
       assert.is_true(watched[202])
       assert.same({ { track = false, untrack = true } }, ns.ui.questcheck.trackAllShown())
+      -- 0.6.6: icons in place of buttons, bright Track when tracked, and the turn-in mark when finished.
+      assert.same({ { track = true, pin = true, share = true, finished = false } }, ns.ui.questcheck.rowIcons())
+      _G.C_QuestLog.IsComplete = function() return true end
+      ns.ui.questcheck.refresh()
+      assert.is_true(ns.ui.questcheck.rowIcons()[1].finished)
+      _G.C_QuestLog.IsComplete = nil
       -- 0.6.5: Track this zone's quests with pins in our tracker; a quest off the map is untracked.
       _G.C_QuestLog.IsOnMap = function() return false, false end
       ns.App.settings.tracker_enabled = true; ns.App.settings.tracker_zone = true
@@ -532,7 +538,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.6.5", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.6", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

@@ -149,5 +149,8 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 119 | Party quests: Track all and Untrack all on a zone | Each shows only when it'd change something; both trackers follow; at the game's limit a message says how many were tracked |
 | 120 | Settings, Quest tracker, Track this zone's quests on; pin a quest | Icons from the right: Focus, Pin, Map, Share, lined up down the list; Pin is bright when pinned |
 | 121 | With it on, travel to another zone | The new zone's quests are tracked, the rest untracked; the focused and pinned quests stay; a chat line says what changed. Note any quest the game puts in the wrong zone |
+| 122 | 0.6.6: open Quest check with quests in your log | Each quest shows icons from the right: Focus, Pin, Map, Share, Track tick. Faint is off, bright is on; clicking each does what it says; the columns line up when Share is missing; a long title ends in "..." before the icons |
+| 123 | A finished quest in Quest check | The gold "?" shows before its title |
+| 124 | With Track this zone's quests off, look at the tracker | Pin still shows on each quest; pinning there and in Quest check stay in step |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.
