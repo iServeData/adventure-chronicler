@@ -4,6 +4,21 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.2", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest tracker: right-click menus, focus, difficulty colours and Professions",
+    changes = {
+      { kind = "New", area = "Quests",
+        text = "Right-click a tracked quest for the same choices as the game's tracker: Focus, Open quest details, Open on the map, Share with your party, Untrack and Abandon. Abandon opens the game's own confirmation. Right-click a tracked recipe to untrack it. A choice this client doesn't have is left out." },
+      { kind = "New", area = "Quests",
+        text = "The quest you're focused on, the one the game's arrow follows, has a gold focus icon and a gold edge, like the game's tracker marks it. The focus icon on the other quests focuses that one. It follows the game, so focusing from the map moves it too." },
+      { kind = "Improved", area = "Quests",
+        text = "Quest titles are back in the game's difficulty colours (grey, green, yellow, orange, red), from the game's own function. A finished quest keeps its colour and shows Ready to turn in." },
+      { kind = "Improved", area = "Quests",
+        text = "Recipes is now Professions in the tracker, and Tracked professions in Settings, as in the game." },
+      { kind = "Fixed", area = "Settings",
+        text = "On the Quest tracker page a setting's note could be cut short with the page's note drawn over it. Each row now fits its whole note, and the page note follows the last setting." },
+    },
+  },
   { version = "0.6.1", date = "2026-12-12", status = "prototype, unreleased",
     title = "Quest tracker: recipes, scrolling, party circles, map and quest item buttons",
     changes = {

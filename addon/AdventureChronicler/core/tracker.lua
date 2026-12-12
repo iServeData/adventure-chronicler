@@ -342,4 +342,80 @@ function T.questItem(api, index, complete)
   return { itemID = id, icon = icon, charges = tonumber(charges) or 0 }
 end
 
+-- ------------------------------------------------------------------ 0.6.2
+
+-- The colour the game gives a quest's title for your level (grey, green, yellow, orange, red), from the
+-- game's own GetQuestDifficultyColor. Returns r, g, b, or nil when the client doesn't have it (the title
+-- then stays gold). Never worked out by the add-on itself.
+function T.difficulty(api, level, id)
+  level = tonumber(level)
+  if not (level and level > 0 and api.GetQuestDifficultyColor) then return nil end
+  local ok, c = pcall(api.GetQuestDifficultyColor, level, nil, id)
+  if not ok or type(c) ~= "table" then return nil end
+  local r, g, b = tonumber(c.r), tonumber(c.g), tonumber(c.b)
+  if not (r and g and b) then return nil end
+  return r, g, b
+end
+
+-- Focus: the quest the game's arrow and map pin follow (the game's super-tracked quest).
+function T.canFocus(api)
+  local st = api.C_SuperTrack
+  return st ~= nil and st.GetSuperTrackedQuestID ~= nil and st.SetSuperTrackedQuestID ~= nil
+end
+
+function T.focused(api)
+  if not T.canFocus(api) then return nil end
+  local ok, id = pcall(api.C_SuperTrack.GetSuperTrackedQuestID)
+  id = ok and tonumber(id) or nil
+  if id and id > 0 then return id end
+  return nil
+end
+
+-- Focuses the quest, or stops focusing it when it already is (as the game's Focus and Stop focus).
+function T.focus(api, id)
+  if not (id and T.canFocus(api)) then return false end
+  local now = T.focused(api) == id
+  pcall(api.C_SuperTrack.SetSuperTrackedQuestID, now and 0 or id)
+  return true
+end
+
+-- The right-click menu on a tracked quest: the same choices as the game's tracker, each only where this
+-- client has the game function behind it. q is a tracker row; share says if Share would help here.
+function T.questMenu(api, q, share)
+  local out = {}
+  if T.canFocus(api) then
+    out[#out + 1] = { "focus", T.focused(api) == q.id and "Stop focusing" or "Focus" }
+  end
+  local QU = api.QuestUtil
+  if QU and QU.OpenQuestDetails then out[#out + 1] = { "details", "Open quest details" } end
+  if T.canMap(api) then out[#out + 1] = { "map", "Open on the map" } end
+  if share then out[#out + 1] = { "share", "Share with your party" } end
+  if T.canTrack(api) then out[#out + 1] = { "untrack", "Untrack" } end
+  if api.QuestMapQuestOptions_AbandonQuest then out[#out + 1] = { "abandon", "Abandon..." } end
+  return out
+end
+
+-- Does a menu choice. Abandon opens the game's own "Abandon this quest?" box; nothing is dropped without
+-- your OK there. Returns true when the game was asked to do it.
+function T.questAction(api, q, what)
+  if what == "focus" then return T.focus(api, q.id) end
+  if what == "details" then return (pcall(api.QuestUtil.OpenQuestDetails, q.id)) end
+  if what == "map" then return T.openMap(api, q.id) end
+  if what == "share" then return (QC().share(api, q.id)) == true end
+  if what == "untrack" then return T.toggle(api, q.id, q.index) ~= nil end
+  if what == "abandon" then return (pcall(api.QuestMapQuestOptions_AbandonQuest, q.id)) end
+  return false
+end
+
+-- Untrack a recipe, as the game's Profession section does on right-click.
+function T.canUntrackRecipe(api)
+  local C = api.C_TradeSkillUI
+  return C ~= nil and C.SetRecipeTracked ~= nil
+end
+
+function T.untrackRecipe(api, r)
+  if not (r and r.id and T.canUntrackRecipe(api)) then return false end
+  return (pcall(api.C_TradeSkillUI.SetRecipeTracked, r.id, false, r.recraft == true))
+end
+
 return T

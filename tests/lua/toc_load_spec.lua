@@ -156,6 +156,13 @@ describe("addon load (stubbed)", function()
       ns.ui.tracker.apply(); ns.ui.tracker.draw()
       assert.is_false(gameTracker._shown)
       assert.equal(1, ns.ui.tracker.recipeCount)
+      -- 0.6.2: the right-click menu opens with the choices and does the one picked.
+      local picked
+      ns.ui.tracker.menu(stubObject(), "Fixture Quest", { { "focus", "Focus" }, { "abandon", "Abandon..." } },
+        function(what) picked = what end)
+      assert.equal(2, #ns.ui.tracker.menuShown.choices)
+      ns.ui.tracker.menuShown.pick("abandon")
+      assert.equal("abandon", picked)
       _G.C_TradeSkillUI = nil
       _G.AdventureChroniclerDB.settings.tracker_enabled = false
       ns.ui.tracker.apply()
@@ -242,7 +249,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.6.1", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.2", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -501,7 +508,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.6.1", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.2", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

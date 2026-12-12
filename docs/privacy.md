@@ -76,6 +76,8 @@ bags. Those are read on your computer only; nothing about them is sent or saved.
 The party colours follow group position (first member, second and so on), so nothing is saved by name.
 Quest item buttons are the game's own secure item buttons: the game uses the item when you click, and the
 tracker's position, if you move it, is saved with your settings.
+Since 0.6.2 its right-click menus call the game's own functions (focus, the quest log, the map, Untrack);
+Abandon opens the game's own confirmation, so a quest is only dropped when you confirm there.
 
 ## Report a problem
 

@@ -7,6 +7,8 @@
 -- objective counts on the right, Ready to turn in, Ask my party and fold in the heading, shift-drag to move,
 -- a height limit with mouse-wheel scrolling, room inside the gold edge, tracked recipes, and the quests'
 -- usable item buttons like the game's tracker has.
+-- 0.6.2: right-click menus like the game's (Focus, details, map, Share, Untrack, Abandon; Untrack on a
+-- recipe), the focused quest marked, titles in the game's difficulty colours, and "Professions".
 --
 -- Item buttons use the game's secure item button, so the game itself uses the item. The game only lets an
 -- add-on set them up or move them outside a fight: while one is showing in a fight the tracker keeps its
@@ -18,7 +20,7 @@ ns.ui = ns.ui or {}
 local U = {}
 ns.ui.tracker = U
 
-local f, bg, header, headHit, foldButton, askButton, sf, child, more, recHeader, itemHolder
+local f, bg, header, headHit, foldButton, askButton, sf, child, more, recHeader, itemHolder, menu
 local rows, recRows, items = {}, {}, {}
 local WIDTH = 250
 local ICON = 16
@@ -158,11 +160,73 @@ local function iconButton(parent, tex, lines, onClick)
   return b
 end
 
+-- A right-click menu in our colours: a title and a line per choice. Closes on a pick, on Escape, or on a
+-- click anywhere else.
+local MENU_W, MENU_ROW = 180, 20
+local function buildMenu()
+  menu = CreateFrame("Frame", "AdventureChroniclerTrackerMenu", UIParent)
+  menu:SetFrameStrata("FULLSCREEN_DIALOG")
+  menu:SetWidth(MENU_W)
+  menu:EnableMouse(true)
+  local mbg = menu:CreateTexture(nil, "BACKGROUND")
+  mbg:SetAllPoints(); mbg:SetTexture(W().media("frame_bg"))
+  W().goldBorder(menu, 0)
+  menu.title = font(menu, "GameFontNormal", 13, { 1, 0.82, 0 })
+  menu.title:SetPoint("TOPLEFT", 12, -8); menu.title:SetPoint("RIGHT", menu, "RIGHT", -12, 0)
+  menu.title:SetWordWrap(false)
+  menu.lines = {}
+  if _G.UISpecialFrames then table.insert(_G.UISpecialFrames, "AdventureChroniclerTrackerMenu") end
+  pcall(menu.RegisterEvent, menu, "GLOBAL_MOUSE_DOWN")
+  menu:SetScript("OnEvent", function(self)
+    if self:IsShown() and not (self.IsMouseOver and self:IsMouseOver()) then self:Hide() end
+  end)
+  menu:Hide()
+end
+
+local function line(n)
+  if menu.lines[n] then return menu.lines[n] end
+  local b = CreateFrame("Button", nil, menu)
+  b:SetSize(MENU_W - 12, MENU_ROW)
+  b:SetHighlightTexture(W().media("button_glow"), "ADD")
+  b.label = font(b, "GameFontHighlight", 12, { 1, 1, 1 })
+  b.label:SetPoint("LEFT", 6, 0)
+  menu.lines[n] = b
+  return b
+end
+
+function U.menu(owner, title, choices, onPick)
+  if not menu then buildMenu() end
+  if #choices == 0 then menu:Hide(); return end
+  menu.title:SetText(esc(title))
+  for n, b in ipairs(menu.lines) do if n > #choices then b:Hide() end end
+  for n, c in ipairs(choices) do
+    local b = line(n)
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 6, -26 - (n - 1) * MENU_ROW)
+    b.label:SetText(c[2])
+    if c[1] == "abandon" then b.label:SetTextColor(1, 0.48, 0.42) else b.label:SetTextColor(1, 1, 1) end
+    b:SetScript("OnClick", function() menu:Hide(); onPick(c[1]) end)
+    b:Show()
+  end
+  menu:SetHeight(32 + #choices * MENU_ROW)
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPRIGHT", owner, "TOPLEFT", -6, 0)
+  menu:Show()
+  U.menuShown = { title = title, choices = choices, pick = onPick }
+end
+
 local function row(i)
   if rows[i] then return rows[i] end
   local r = CreateFrame("Frame", nil, child)
+  -- The focused quest: a soft gold band and a gold edge on the left, as the game's tracker marks it.
+  r.band = r:CreateTexture(nil, "BACKGROUND")
+  r.band:SetPoint("TOPLEFT", -6, 2); r.band:SetPoint("BOTTOMRIGHT", 0, -2)
+  r.band:SetColorTexture(1, 0.82, 0, 0.12)
+  r.edge = r:CreateTexture(nil, "BORDER")
+  r.edge:SetPoint("TOPLEFT", -6, 2); r.edge:SetPoint("BOTTOMLEFT", -6, -2); r.edge:SetWidth(2)
+  r.edge:SetColorTexture(1, 0.82, 0, 0.9)
   r.head = CreateFrame("Button", nil, r)
   r.head:SetPoint("TOPLEFT", 0, 0); r.head:SetHeight(16)
+  r.head:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   r.title = font(r.head, "GameFontNormal", 13, { 1, 0.82, 0 })
   r.title:SetPoint("LEFT", 0, 0); r.title:SetWordWrap(false)
   if r.title.SetNonSpaceWrap then r.title:SetNonSpaceWrap(false) end
@@ -175,6 +239,11 @@ local function row(i)
     if not T().openMap(App().ctx.api, r.questId) then
       App().print("The map can't open to this quest on this client.")
     end
+  end)
+  r.focus = iconButton(r, "icon_focus", { "Focus", "The game's arrow and map pin follow the focused quest. "
+    .. "Click again to stop." }, function()
+    T().focus(App().ctx.api, r.questId)
+    U.refresh()
   end)
   r.lines, r.counts = {}, {}
   r.party = font(r, "GameFontDisableSmall", 10, { 0.75, 0.72, 0.64 })
@@ -210,7 +279,18 @@ end
 local function recRow(i)
   if recRows[i] then return recRows[i] end
   local r = CreateFrame("Frame", nil, child)
-  r.title = font(r, "GameFontHighlight", 13, { 1, 1, 1 })
+  r.hit = CreateFrame("Button", nil, r)
+  r.hit:SetPoint("TOPLEFT", 0, 0); r.hit:SetPoint("RIGHT", r, "RIGHT", 0, 0); r.hit:SetHeight(16)
+  r.hit:RegisterForClicks("RightButtonUp")
+  r.hit:SetScript("OnClick", function(self)
+    local api = App().ctx.api
+    if not T().canUntrackRecipe(api) then return end
+    U.menu(self, r.recipe and r.recipe.name or "Recipe", { { "untrack", "Untrack" } }, function()
+      T().untrackRecipe(api, r.recipe)
+      U.refresh()
+    end)
+  end)
+  r.title = font(r, "GameFontHighlight", 13, { 0.84, 0.67, 0.36 })
   r.title:SetPoint("TOPLEFT", 0, 0); r.title:SetPoint("RIGHT", r, "RIGHT", 0, 0)
   r.title:SetWordWrap(false)
   r.lines, r.counts = {}, {}
@@ -468,6 +548,8 @@ function U.draw()
   local y = 0
   local bottoms = {}           -- each row's bottom, to count the ones below the view
   local canMap = s.tracker_map == true and T().canMap(api)
+  local canFocus = T().canFocus(api)
+  local focused = T().focused(api)
   for i, q in ipairs(list) do
     local r = row(i)
     r:ClearAllPoints()
@@ -483,15 +565,34 @@ function U.draw()
     if share then r.share:ClearAllPoints(); r.share:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4 end
     r.map:SetShown(canMap)
     if canMap then r.map:ClearAllPoints(); r.map:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4 end
+    local isFocus = focused ~= nil and focused == q.id
+    r.focus:SetShown(canFocus)
+    if canFocus then
+      r.focus:ClearAllPoints(); r.focus:SetPoint("TOPRIGHT", r, "TOPRIGHT", -x, 0); x = x + ICON + 4
+      r.focus:SetAlpha(isFocus and 1 or 0.35)
+    end
+    r.band:SetShown(isFocus); r.edge:SetShown(isFocus)
     -- The title stops before the icons and ends in "..." when it's longer; hover shows the quest popup.
     local tw = CW - x
     r.title:SetWidth(tw)
     r.title:SetText(esc(T().titleText(q)))
-    if q.complete then r.title:SetTextColor(0.25, 0.75, 0.25) else r.title:SetTextColor(1, 0.82, 0) end
+    -- The game's difficulty colour for your level; gold when the client doesn't say.
+    local dr, dg, db = T().difficulty(api, q.level, q.id)
+    if dr then r.title:SetTextColor(dr, dg, db) else r.title:SetTextColor(1, 0.82, 0) end
     r.head:SetWidth(tw)
     r.head:SetScript("OnEnter", function(self) QP().hover(self, q) end)
     r.head:SetScript("OnLeave", nil)
-    r.head:SetScript("OnClick", function(self) QP().click(self, q) end)
+    r.head:SetScript("OnClick", function(self, button)
+      if button == "RightButton" then
+        local choices = T().questMenu(api, q, share)
+        U.menu(self, q.title or "", choices, function(what)
+          T().questAction(api, q, what)
+          U.refresh()
+        end)
+        return
+      end
+      QP().click(self, q)
+    end)
     -- Objectives: the words on the left, the game's count on the right; finished ones grey.
     local h = 18
     local objs = {}
@@ -530,12 +631,13 @@ function U.draw()
   if #recipes > 0 then
     if #list > 0 then y = y + 4 end
     recHeader:ClearAllPoints(); recHeader:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
-    recHeader:SetText("Recipes  " .. #recipes)
+    recHeader:SetText("Professions  " .. #recipes)
     y = y + 18
     for i, rc in ipairs(recipes) do
       local r = recRow(i)
       r:ClearAllPoints(); r:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y); r:SetWidth(CW)
       r.title:SetText(esc(rc.name or "Recipe"))
+      r.recipe = rc
       local h = 17
       for j = 1, math.max(#rc.reagents, #r.lines) do
         local name, n = objLine(r, j)

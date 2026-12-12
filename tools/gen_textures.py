@@ -333,6 +333,13 @@ def ic_share(d):
         d.ellipse(S((cx - 8, cy - 8), (cx + 8, cy + 8)), fill=GOLD_HI)
 
 
+def ic_focus(d):
+    d.ellipse(S((14, 14), (50, 50)), outline=GOLD, width=w(5))
+    d.ellipse(S((26, 26), (38, 38)), fill=GOLD_HI)
+    for a, b in (((32, 2), (32, 14)), ((32, 50), (32, 62)), ((2, 32), (14, 32)), ((50, 32), (62, 32))):
+        d.line(S(a, b), fill=GOLD, width=w(5))
+
+
 WHITE = (255, 255, 255, 255)
 
 
@@ -373,7 +380,7 @@ ICONS = {
     "icon_add_note": ic_add_note, "icon_close": ic_close,
     "icon_pause": ic_pause, "icon_resume": ic_resume, "icon_review": ic_review,
     "icon_quest_check": ic_quest_check, "icon_settings": ic_settings,
-    "icon_map": ic_map, "icon_share": ic_share,
+    "icon_map": ic_map, "icon_share": ic_share, "icon_focus": ic_focus,
 }
 
 

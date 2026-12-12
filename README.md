@@ -34,7 +34,8 @@ or a Markdown, text or HTML file.
   place, see-through like it, with your party's Quest check answers and Share under each quest and an optional
   background. Track in Quest check adds a quest to the game's watch list or takes it off. Nothing extra is sent.
   Since 0.6.1 it also has party circles in your chosen colours, map and quest item buttons, tracked recipes,
-  a height limit with scrolling, fold, and shift-drag to move.
+  a height limit with scrolling, fold, and shift-drag to move. 0.6.2 adds right-click menus like the game's,
+  a mark on the focused quest, titles in the game's difficulty colours, and Professions.
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.

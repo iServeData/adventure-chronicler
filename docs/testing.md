@@ -134,5 +134,10 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 104 | Fold with the heading button, shift-drag the heading, then Settings, Reset | Folds to the heading; moves and stays after /reload; Reset puts it back where the game's was |
 | 105 | Tracked recipes: In the game's tracker, with a recipe tracked | The game shows the recipe, ours shows the quests beside it, no doubled quests. Note anything odd |
 | 106 | Tallest it gets: each choice | The list stops at the bottom, half or a third of the screen, and scrolls past that |
+| 107 | 0.6.2: right-click a tracked quest and try each choice | Focus moves the game's arrow; Open quest details and Open on the map open the game's windows; Share offers it; Untrack removes it; Abandon shows the game's own confirmation. Note any choice missing on WoW Forever |
+| 108 | Right-click a tracked recipe, Untrack | It leaves ours and the game's Profession section |
+| 109 | Focus a quest from ours, then another from the game's map | The gold focus icon and edge move each time |
+| 110 | Quests of several levels | Titles in the same colours as the game's quest log |
+| 111 | Settings, Quest tracker, scroll to the end | Every note is whole; the page note comes after the last setting |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

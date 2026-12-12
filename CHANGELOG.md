@@ -2,6 +2,14 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.2 · 2026-12-12 · Quest tracker: right-click menus, focus, difficulty colours and Professions (prototype, unreleased)
+
+- **New** (Quests): Right-click a tracked quest for the same choices as the game's tracker: Focus, Open quest details, Open on the map, Share with your party, Untrack and Abandon. Abandon opens the game's own confirmation. Right-click a tracked recipe to untrack it. A choice this client doesn't have is left out.
+- **New** (Quests): The quest you're focused on, the one the game's arrow follows, has a gold focus icon and a gold edge, like the game's tracker marks it. The focus icon on the other quests focuses that one. It follows the game, so focusing from the map moves it too.
+- **Improved** (Quests): Quest titles are back in the game's difficulty colours (grey, green, yellow, orange, red), from the game's own function. A finished quest keeps its colour and shows Ready to turn in.
+- **Improved** (Quests): Recipes is now Professions in the tracker, and Tracked professions in Settings, as in the game.
+- **Fixed** (Settings): On the Quest tracker page a setting's note could be cut short with the page's note drawn over it. Each row now fits its whole note, and the page note follows the last setting.
+
 ## 0.6.1 · 2026-12-12 · Quest tracker: recipes, scrolling, party circles, map and quest item buttons (prototype, unreleased)
 
 - **Fixed** (Quests): With our quest tracker on, recipes you track from a profession window disappeared, because on WoW Forever they live in the game's tracker that ours hides. Ours now shows them under the quests, each with its reagents and how many you carry out of how many it needs.

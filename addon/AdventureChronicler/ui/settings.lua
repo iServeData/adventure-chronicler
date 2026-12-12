@@ -50,11 +50,11 @@ local function optionRow(i)
   r:SetPoint("RIGHT", opt.body, "RIGHT", 0, 0)
   r.label = W().text(r, "body", 13, W().GOLD)
   r.label:SetPoint("TOPLEFT", 0, -2)
-  r.label:SetPoint("RIGHT", -170, 0)
+  r.label:SetWidth(270)
   r.label:SetJustifyH("LEFT")
   r.help = W().text(r, "body", 11, W().MUTED)
   r.help:SetPoint("TOPLEFT", r.label, "BOTTOMLEFT", 0, -3)
-  r.help:SetPoint("RIGHT", -170, 0)
+  r.help:SetWidth(270)
   r.help:SetJustifyH("LEFT")
   r.check = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
   r.check:SetSize(26, 26)
@@ -127,12 +127,18 @@ end
 local function showOptions(list, heading, note)
   opt.heading:SetText(heading)
   for _, r in ipairs(rows) do r:Hide() end
+  -- The list's width first, so each row's wrapped text is measured at the width it is shown at (0.6.2).
+  local width = tonumber(opt.scroll:GetWidth())
+  if width and width > 0 then opt.body:SetWidth(width) end
   local y = 0
   for i, o in ipairs(list) do
     local r = optionRow(i)
     r.key = o.key
     r.label:SetText(T.search ~= "" and (o.cat .. ": " .. o.label) or o.label)
     r.help:SetText(o.help or "")
+    -- 0.6.2: the text's width set before measuring it, so a wrapped note is measured whole.
+    local tw = math.max(200, (width and width > 0 and width or 440) - 170)
+    r.label:SetWidth(tw); r.help:SetWidth(tw)
     local quality, hold, alpha = o.kind == "quality", o.kind == "hold", o.kind == "alpha"
     local pick, colours, press = o.kind == "pick", o.kind == "colours", o.kind == "button"
     r.check:SetShown(not (quality or hold or alpha or pick or colours or press)); r.choice:SetShown(quality)
@@ -168,13 +174,15 @@ local function showOptions(list, heading, note)
     y = y + h + 6
     r:Show()
   end
-  local width = tonumber(opt.scroll:GetWidth())
-  if width and width > 0 then opt.body:SetWidth(width) end
+  -- 0.6.2: the page's note follows the last setting inside the scrolling list, so it never runs over a row.
+  opt.note:SetText(note or "")
+  opt.note:ClearAllPoints()
+  opt.note:SetPoint("TOPLEFT", opt.body, "TOPLEFT", 0, -(y + 4)); opt.note:SetPoint("RIGHT", opt.body, "RIGHT", -10, 0)
+  if note and note ~= "" then y = y + 10 + (tonumber(opt.note:GetStringHeight()) or 12) end
   opt.scroll.setContentHeight(math.max(10, y - 6))
   local which = heading .. "\0" .. T.search
   if opt.lastShown ~= which then opt.scroll.toTop(); opt.lastShown = which end
   opt.empty:SetShown(#list == 0)
-  opt.note:SetText(note or "")
   opt.shown = list
 end
 
@@ -223,11 +231,10 @@ local function buildOptions(p)
   W().divider(right, -34, 0)
   -- 0.6.1: the settings scroll with the mouse wheel when a category has more than fit (Quest tracker).
   opt.scroll, opt.body = W().scroll(right, 440, 5 * ROW_H)
-  opt.scroll:SetPoint("TOPLEFT", 0, -46); opt.scroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -12, 64)
+  opt.scroll:SetPoint("TOPLEFT", 0, -46); opt.scroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -12, 36)
   opt.empty = W().text(right, "body", 12, W().MUTED)
   opt.empty:SetPoint("TOPLEFT", 0, -50)
-  opt.note = W().text(right, "body", 11, W().MUTED)
-  opt.note:SetPoint("BOTTOMLEFT", 0, 36); opt.note:SetPoint("RIGHT", right, "RIGHT", -110, 0)
+  opt.note = W().text(opt.body, "body", 11, W().MUTED)
   opt.note:SetJustifyH("LEFT")
   local defaults = W().button(right, "Defaults", 96, function()
     ns.options.reset(App().settings, App().DEFAULT_SETTINGS, opt.shown or {})

@@ -8,6 +8,37 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.6.2"
+date = "2026-12-12"
+status = "prototype"
+title = "Quest tracker: right-click menus, focus, difficulty colours and Professions"
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "Right-click a tracked quest for the same choices as the game's tracker: Focus, Open quest details, Open on the map, Share with your party, Untrack and Abandon. Abandon opens the game's own confirmation. Right-click a tracked recipe to untrack it. A choice this client doesn't have is left out."
+
+[[release.change]]
+area = "Quests"
+kind = "new"
+text = "The quest you're focused on, the one the game's arrow follows, has a gold focus icon and a gold edge, like the game's tracker marks it. The focus icon on the other quests focuses that one. It follows the game, so focusing from the map moves it too."
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "Quest titles are back in the game's difficulty colours (grey, green, yellow, orange, red), from the game's own function. A finished quest keeps its colour and shows Ready to turn in."
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "Recipes is now Professions in the tracker, and Tracked professions in Settings, as in the game."
+
+[[release.change]]
+area = "Settings"
+kind = "fixed"
+text = "On the Quest tracker page a setting's note could be cut short with the page's note drawn over it. Each row now fits its whole note, and the page note follows the last setting."
+
+[[release]]
 version = "0.6.1"
 date = "2026-12-12"
 status = "prototype"

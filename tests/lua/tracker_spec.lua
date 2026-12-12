@@ -254,3 +254,64 @@ describe("Quest tracker round 2 (0.6.1)", function()
     assert.are.same(d, s)
   end)
 end)
+
+describe("Quest tracker menus, focus and colours (0.6.2)", function()
+  local ns, T
+  before_each(function() ns = H.load(); T = ns.tracker end)
+
+  local function api(over)
+    local focused = 0
+    local a = {
+      GetQuestDifficultyColor = function(level) return level > 40 and { r = 1, g = 0.5, b = 0.25 }
+        or { r = 0.25, g = 0.75, b = 0.25 } end,
+      C_SuperTrack = { GetSuperTrackedQuestID = function() return focused end,
+                       SetSuperTrackedQuestID = function(id) focused = id end },
+      QuestUtil = { OpenQuestDetails = function() end },
+      QuestMapFrame_OpenToQuestDetails = function() end,
+      QuestMapQuestOptions_AbandonQuest = function() end,
+      AddQuestWatch = function() end, RemoveQuestWatch = function() end,
+    }
+    for k, v in pairs(over or {}) do a[k] = v end
+    return a
+  end
+
+  it("colours titles with the game's difficulty colour, or none", function()
+    assert.are.same({ 1, 0.5, 0.25 }, { T.difficulty(api(), 44, 1) })
+    assert.are.same({ 0.25, 0.75, 0.25 }, { T.difficulty(api(), 38, 1) })
+    assert.is_nil(T.difficulty({}, 38, 1))
+    assert.is_nil(T.difficulty(api(), nil, 1))
+  end)
+
+  it("focuses a quest and stops focusing it", function()
+    local a = api()
+    assert.is_nil(T.focused(a))
+    assert.is_true(T.focus(a, 42)); assert.are.equal(42, T.focused(a))
+    assert.is_true(T.focus(a, 42)); assert.is_nil(T.focused(a))
+    assert.is_false(T.canFocus({}))
+  end)
+
+  it("offers the game's choices that this client has", function()
+    local a = api()
+    local keys = {}
+    for _, c in ipairs(T.questMenu(a, { id = 7, index = 2 }, true)) do keys[#keys + 1] = c[1] end
+    assert.are.same({ "focus", "details", "map", "share", "untrack", "abandon" }, keys)
+    T.focus(a, 7)
+    assert.are.equal("Stop focusing", T.questMenu(a, { id = 7 }, false)[1][2])
+    assert.are.same({}, T.questMenu({}, { id = 7 }, false))
+  end)
+
+  it("Abandon goes to the game's own confirmation", function()
+    local asked
+    local a = api({ QuestMapQuestOptions_AbandonQuest = function(id) asked = id end })
+    assert.is_true(T.questAction(a, { id = 9 }, "abandon"))
+    assert.are.equal(9, asked)
+  end)
+
+  it("untracks a recipe the way the game does", function()
+    local got
+    local a = { C_TradeSkillUI = { SetRecipeTracked = function(...) got = { ... } end } }
+    assert.is_true(T.untrackRecipe(a, { id = 3275, recraft = false }))
+    assert.are.same({ 3275, false, false }, got)
+    assert.is_false(T.untrackRecipe({}, { id = 3275 }))
+  end)
+end)
