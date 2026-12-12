@@ -401,7 +401,7 @@ describe("addon load (stubbed)", function()
       ns.ui.questcheck.toggleAll()
       assert.equal("Expand all", select(2, ns.ui.questcheck.allButton()))
       assert.equal(0, #ns.ui.questcheck.shown())
-      assert.same({ "+ Fixture Vale  |cffa898801 quest|r", "+ Fixture Ridge  |cffa898801 quest|r" },
+      assert.same({ "+ Fixture Ridge  |cffa898801 quest|r", "+ Fixture Vale  |cffa898801 quest|r" },   -- A to Z (0.5.0)
         ns.ui.questcheck.zones())
       ns.ui.questcheck.collapsed["Fixture Vale"] = nil   -- one opened by hand: back to Collapse all
       ns.ui.questcheck.refresh()
