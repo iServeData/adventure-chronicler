@@ -58,7 +58,7 @@ O.LIST = {
     help = "Recipes you track: shown in ours with reagent counts, or kept in the game's tracker." },
   { cat = "Quest tracker", key = "tracker_zone", label = "Track this zone's quests",
     help = "When you enter a zone its quests are tracked and the rest untracked. Your focused and pinned quests "
-      .. "stay. This zone is the game's own answer: the quests on your current map." },
+      .. "stay. This zone's quests are the ones under its heading in your quest log." },
   { cat = "Quest tracker", key = "tracker_pos", kind = "button", button = "Reset",
     label = "Shift-drag the Quests heading to move it", help = "Reset puts it back where the game's was." },
   { cat = "Recording", key = "prompt_on_instance", label = "Ask to start when I enter a dungeon or raid",

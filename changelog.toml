@@ -8,6 +8,22 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.6.9"
+date = "2026-12-12"
+status = "prototype"
+title = "Track this zone's quests uses your quest log's zone headings"
+
+[[release.change]]
+area = "Quests"
+kind = "fixed"
+text = "Track this zone's quests tracks the quests under your zone's heading in the quest log. It no longer uses the game's on-map answer, which in some zones counted a neighbouring zone's quests and missed the zone's own."
+
+[[release.change]]
+area = "Quests"
+kind = "improved"
+text = "A subzone counts as the zone it's in. The setting's description now says this zone's quests are the ones under its heading in your quest log."
+
+[[release]]
 version = "0.6.8"
 date = "2026-12-12"
 status = "prototype"

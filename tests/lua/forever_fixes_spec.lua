@@ -229,9 +229,18 @@ describe("reward names that load later", function()
   end)
 end)
 
--- MOCKED: C_QuestLog.IsOnMap and the watch list are fakes. Nothing here proves the real client agrees.
+-- MOCKED: C_Map, the quest log and the watch list are fakes. Nothing here proves the real client agrees.
 describe("track this zone's quests and pins (0.6.5)", function()
+  -- 0.6.9: you're in a Fixture Vale subzone; the zone is the zone-type map above it.
+  local function zoneMaps(api, zoneName)
+    local maps = { [11] = { name = "Fixture Shore", mapType = 5, parentMapID = 10 },
+                   [10] = { name = zoneName or "Fixture Vale", mapType = 3, parentMapID = 2 },
+                   [2] = { name = "Fixture Continent", mapType = 2, parentMapID = 1 },
+                   [1] = { name = "Fixture World", mapType = 1, parentMapID = 0 } }
+    api.C_Map = { GetBestMapForUnit = function() return 11 end, GetMapInfo = function(m) return maps[m] end }
+  end
   local function zoneLog(api, onMap)
+    zoneMaps(api)
     modernLog(api, { { header = "Fixture Vale" }, { id = 9501, title = "Fixture Here" },
                      { id = 9502, title = "Fixture Also Here" }, { header = "Fixture Hills" },
                      { id = 9503, title = "Fixture Away" }, { id = 9504, title = "Fixture Pinned" },
@@ -245,9 +254,10 @@ describe("track this zone's quests and pins (0.6.5)", function()
     return watched
   end
 
-  it("tracks the quests on your map, untracks the rest, keeps focused and pinned", function()
+  it("tracks the quests under this zone's heading, untracks the rest, keeps focused and pinned", function()
     local ns, _, _, api = setup()
-    local watched = zoneLog(api, { [9501] = true, [9502] = true })
+    -- The game's on-map answer is backwards here (as seen in game); it isn't used.
+    local watched = zoneLog(api, { [9503] = true })
     watched[9503] = true; watched[9504] = true
     local pins = { [9504] = true }
     local plan = ns.tracker.zonePlan(api, pins, 9505)
@@ -262,7 +272,7 @@ describe("track this zone's quests and pins (0.6.5)", function()
 
   it("puts focused and pinned first when the game has a watch limit", function()
     local ns, _, _, api = setup()
-    local watched = zoneLog(api, { [9501] = true, [9502] = true })
+    local watched = zoneLog(api, {})
     api.MAX_WATCHABLE_QUESTS = 2
     ns.tracker.applyPlan(api, ns.tracker.zonePlan(api, { [9504] = true }, 9505))
     assert.same({ [9504] = true, [9505] = true }, watched)
@@ -293,10 +303,27 @@ describe("track this zone's quests and pins (0.6.5)", function()
     assert.equal(2, changed); assert.same({}, watched)
   end)
 
-  it("is off without IsOnMap", function()
+  it("finds the zone from the map, else the zone text, and is off when neither is there", function()
     local ns, _, _, api = setup()
     zoneLog(api, {})
-    api.C_QuestLog.IsOnMap = nil
+    assert.equal("Fixture Vale", ns.tracker.zoneName(api))
+    assert.same({ [9501] = true, [9502] = true }, ns.tracker.zoneQuests(api))
+    api.C_Map = nil
+    api.GetRealZoneText = function() return "Fixture Hills" end
+    assert.equal("Fixture Hills", ns.tracker.zoneName(api))
+    assert.same({ [9503] = true, [9504] = true, [9505] = true }, ns.tracker.zoneQuests(api))
+    api.GetRealZoneText = nil
+    assert.is_nil(ns.tracker.zoneName(api))
+    assert.same({}, ns.tracker.zoneQuests(api))
     assert.is_false(ns.tracker.canZone(api))
+  end)
+
+  it("tracks nothing new when no log heading matches the zone", function()
+    local ns, _, _, api = setup()
+    local watched = zoneLog(api, {})
+    zoneMaps(api, "Fixture Elsewhere")
+    watched[9501] = true
+    ns.tracker.applyPlan(api, ns.tracker.zonePlan(api, {}, nil))
+    assert.same({}, watched)
   end)
 end)

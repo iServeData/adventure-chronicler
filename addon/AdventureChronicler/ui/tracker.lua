@@ -912,8 +912,8 @@ function U.afterFight()
   if U.zoneAfterFight then local only = U.zoneAfterFight; U.zoneAfterFight = false; U.zoneNow(only == "add") end
 end
 
--- 0.6.5 Track this zone's quests. A zone change tracks the quests on your map and untracks the rest, keeping
--- your focused and pinned quests. A new quest is only added (never untracking others) when it's on your map.
+-- 0.6.5 Track this zone's quests. A zone change tracks the quests under this zone's log heading and untracks
+-- the rest, keeping your focused and pinned quests. A new quest is only added (never untracking others) when it's under that heading.
 -- Never in a fight: it waits for the fight to end.
 function U.zoneNow(addOnly)
   local api = App().api
@@ -928,7 +928,7 @@ function U.zoneNow(addOnly)
   local added, removed = T().applyPlan(api, plan)
   if added + removed == 0 then return end
   if not addOnly then
-    local zone = api.GetRealZoneText and api.GetRealZoneText() or nil
+    local zone = T().zoneName(api)
     local kept = {}
     if plan.kept_focus > 0 then kept[#kept + 1] = "your focused quest" end
     local pins = plan.kept_pins

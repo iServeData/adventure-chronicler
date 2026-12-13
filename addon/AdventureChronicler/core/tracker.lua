@@ -475,20 +475,46 @@ function T.untrackRecipe(api, r)
 end
 
 -- ------------------------------------------------------------------ 0.6.5
--- Track this zone's quests and pins. "This zone" is the game's own answer: C_QuestLog.IsOnMap(questID),
--- the test the game's quest map uses to open the heading for the zone you're in. No zone names are matched.
+-- Track this zone's quests and pins. 0.6.9: "this zone's quests" are the ones the quest log files under the
+-- heading for the zone you're in. The zone is your map stepped up to its zone-type map (a subzone counts as its
+-- zone), else the game's zone text. The game's IsOnMap answer isn't used: in some zones it says yes for quests
+-- from a neighbouring zone and no for the zone's own. Both names come from the game, in its own language.
 -- Pins are ours (the game has none), kept per character by quest ID in AdventureChroniclerPins.
 
+local ZONE_MAP = 3   -- Enum.UIMapType.Zone
+
 function T.canZone(api)
-  return api.C_QuestLog ~= nil and api.C_QuestLog.IsOnMap ~= nil and T.canTrack(api)
+  return (api.C_Map ~= nil or api.GetRealZoneText ~= nil) and T.canTrack(api)
 end
 
--- true / false from the game, or nil when it can't say.
-function T.onMap(api, id)
-  if not (api.C_QuestLog and api.C_QuestLog.IsOnMap and id) then return nil end
-  local ok, r = pcall(api.C_QuestLog.IsOnMap, id)
-  if not ok then return nil end
-  return r == true
+-- The name of the zone you're in, or nil when the game can't say.
+function T.zoneName(api)
+  local M = api.C_Map
+  if M and M.GetBestMapForUnit and M.GetMapInfo then
+    local ok, m = pcall(M.GetBestMapForUnit, "player")
+    local steps = 0
+    while ok and type(m) == "number" and m > 0 and steps < 10 do
+      local okInfo, info = pcall(M.GetMapInfo, m)
+      if not okInfo or type(info) ~= "table" then break end
+      if info.mapType == ZONE_MAP and type(info.name) == "string" and info.name ~= "" then return info.name end
+      m = info.parentMapID; steps = steps + 1
+    end
+  end
+  if api.GetRealZoneText then
+    local ok, z = pcall(api.GetRealZoneText)
+    if ok and type(z) == "string" and z ~= "" then return z end
+  end
+  return nil
+end
+
+-- { [quest id] = true } for the quests under this zone's heading in your log.
+function T.zoneQuests(api)
+  local out = {}
+  local zone = T.zoneName(api)
+  if not zone or not QC() then return out end
+  local byQuest = QC().logZones(api)
+  for id, z in pairs(byQuest or {}) do if z == zone then out[id] = true end end
+  return out
 end
 
 function T.isPinned(pins, id) return type(pins) == "table" and id ~= nil and pins[id] == true end
@@ -527,15 +553,17 @@ end
 T.logList = logList
 
 -- What a zone change should do: { add = {...}, remove = {...}, kept_focus, kept_pins } with { id, index }
--- entries. Wanted: on this map, focused or pinned; with a watch limit, focused and pinned first, then log order.
+-- entries. Wanted: under this zone's log heading, focused or pinned; with a watch limit, focused and pinned
+-- first, then log order.
 function T.zonePlan(api, pins, focused)
   local list = logList(api)
   local first, rest, want = {}, {}, {}
   local keptFocus, keptPins = 0, 0
+  local here = T.zoneQuests(api)
   for _, q in ipairs(list) do
     if q.id == focused then first[#first + 1] = q; keptFocus = 1
     elseif T.isPinned(pins, q.id) then first[#first + 1] = q; keptPins = keptPins + 1
-    elseif T.onMap(api, q.id) then rest[#rest + 1] = q end
+    elseif here[q.id] then rest[#rest + 1] = q end
   end
   local lim = T.limit(api)
   local n = 0

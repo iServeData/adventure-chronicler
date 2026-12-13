@@ -2,6 +2,11 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.9 · 2026-12-12 · Track this zone's quests uses your quest log's zone headings (prototype, unreleased)
+
+- **Fixed** (Quests): Track this zone's quests tracks the quests under your zone's heading in the quest log. It no longer uses the game's on-map answer, which in some zones counted a neighbouring zone's quests and missed the zone's own.
+- **Improved** (Quests): A subzone counts as the zone it's in. The setting's description now says this zone's quests are the ones under its heading in your quest log.
+
 ## 0.6.8 · 2026-12-12 · Quest tracker: zone dividers and Share; Quest check: Share tracked and both Track buttons (prototype, unreleased)
 
 - **New** (Quests): With quests from more than one zone, the tracker puts a small divider with the zone's name and count above each zone's quests. Zones go A to Z, as in Quest check.

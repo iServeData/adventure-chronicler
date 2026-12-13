@@ -162,5 +162,7 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 132 | Quest check after answers, with quests to share in two zones | Share tracked N and Share all N sit beside Collapse all; each uses the sharing bar; each zone's Share all is still there |
 | 133 | A Quest check zone with some quests tracked and some not | Untrack all and Track all both show; the zone name ends before the buttons |
 | 134 | With Track this zone's quests on, turn Show quest item buttons off and on | The tracked quests don't change; turning Track this zone's quests off and on again does run it |
+| 135 | 0.6.9: with Track this zone's quests on, enter a zone (or turn the setting off and on) with quests from a neighbouring zone in your log | Only the quests under your zone's heading in the quest log are tracked, plus focused and pinned ones; the neighbouring zone's quests are untracked |
+| 136 | Stand in a subzone of a zone and turn Track this zone's quests off and on | The quests under the zone's heading are tracked; the chat line names the zone, not the subzone |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.
