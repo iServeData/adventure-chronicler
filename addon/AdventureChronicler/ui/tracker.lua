@@ -913,8 +913,8 @@ function U.afterFight()
 end
 
 -- 0.6.5 Track this zone's quests. A zone change tracks the quests under this zone's log heading and untracks
--- the rest, keeping your focused and pinned quests. A new quest is only added (never untracking others) when it's under that heading.
--- Never in a fight: it waits for the fight to end.
+-- the rest, keeping your focused and pinned quests. A new quest is only added (never untracking others) when
+-- it's under that heading. Never in a fight: it waits for the fight to end.
 function U.zoneNow(addOnly)
   local api = App().api
   local s = App().settings or {}
