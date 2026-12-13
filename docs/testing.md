@@ -156,5 +156,11 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 126 | Track a quest with a usable item | The item button sits inside the row at the right, under the objective counts, and works in and out of fights |
 | 127 | Finish a quest's objectives | The gold "?" shows on the second line before Ready to turn in, in the tracker and Quest check; titles stay lined up |
 | 128 | Open Quest check on a zone with a long name | One button shows: Track all while any quest is untracked, otherwise Untrack all; the name ends in "..." before it |
+| 129 | 0.6.8: track quests from two zones | A small divider with each zone's name and count sits above its quests; zones go A to Z; with one zone there's no divider |
+| 130 | In a party where a nearby member has one of your quests, before anyone answers | The game's "has it" circles show, and Ask my party stays in the heading |
+| 131 | After a party member's add-on answers | Share N shows in the heading; pressing it shows the sharing bar; Share next offers one quest per press; Stop or Done ends it, also in Quest check |
+| 132 | Quest check after answers, with quests to share in two zones | Share tracked N and Share all N sit beside Collapse all; each uses the sharing bar; each zone's Share all is still there |
+| 133 | A Quest check zone with some quests tracked and some not | Untrack all and Track all both show; the zone name ends before the buttons |
+| 134 | With Track this zone's quests on, turn Show quest item buttons off and on | The tracked quests don't change; turning Track this zone's quests off and on again does run it |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

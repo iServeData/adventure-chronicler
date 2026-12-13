@@ -256,7 +256,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.6.7", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.8", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -405,6 +405,8 @@ describe("addon load (stubbed)", function()
       ns.ui.questcheck.setZone({ { id = 202, index = 2 } }, true)
       assert.is_true(watched[202])
       assert.same({ { track = false, untrack = true } }, ns.ui.questcheck.trackAllShown())
+      -- 0.6.8: one tracked quest to share: Share tracked shows; Share all needs quests in two zones.
+      assert.same({ true, false }, { ns.ui.questcheck.shareTopShown() })
       -- 0.6.6: icons in place of buttons, bright Track when tracked, and the turn-in mark when finished.
       assert.same({ { track = true, pin = true, share = true, finished = false } }, ns.ui.questcheck.rowIcons())
       _G.C_QuestLog.IsComplete = function() return true end
@@ -420,6 +422,21 @@ describe("addon load (stubbed)", function()
       ns.App.pins[202] = true
       ns.ui.tracker.zoneNow(false)
       assert.is_true(watched[202])
+      -- 0.6.8: changing another tracker setting doesn't run Track this zone's quests again.
+      local ranZone = 0
+      local realSoon = ns.ui.tracker.zoneSoon
+      ns.ui.tracker.zoneSoon = function() ranZone = ranZone + 1 end
+      ns.App.settings.tracker_items = not ns.App.settings.tracker_items
+      ns.ui.tracker.apply()
+      assert.equal(0, ranZone)
+      ns.App.settings.tracker_items = not ns.App.settings.tracker_items
+      ns.App.settings.tracker_zone = false; ns.ui.tracker.apply()
+      ns.App.settings.tracker_zone = true; ns.ui.tracker.apply()
+      assert.equal(1, ranZone)   -- turning it back on does
+      ns.ui.tracker.zoneSoon = realSoon
+      -- 0.6.8: an answer from the add-on puts Share N in the heading for the tracked quest.
+      ns.ui.tracker.draw()
+      assert.is_true(ns.ui.tracker.shareHeadShown == true)
       ns.App.settings.tracker_enabled = false; ns.App.settings.tracker_zone = false
       ns.ui.tracker.apply()
       ns.App.pins[202] = nil
@@ -545,7 +562,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.6.7", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.8", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

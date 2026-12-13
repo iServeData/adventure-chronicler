@@ -4,6 +4,23 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.8", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest tracker: zone dividers and Share; Quest check: Share tracked and both Track buttons",
+    changes = {
+      { kind = "New", area = "Quests",
+        text = "With quests from more than one zone, the tracker puts a small divider with the zone's name and count above each zone's quests. Zones go A to Z, as in Quest check." },
+      { kind = "New", area = "Quests",
+        text = "Once someone's add-on has answered, the tracker's heading shows Share with a count: your tracked quests someone who answered hasn't done, offered one per press of Share next in a sharing bar under the heading." },
+      { kind = "New", area = "Quests",
+        text = "Quest check has Share tracked and Share all beside Collapse all, through the same sharing bar. The Share all on each zone stays." },
+      { kind = "Fixed", area = "Quests",
+        text = "Ask my party stays in the tracker's heading until someone's add-on answers. The game showing a nearby member with a quest no longer hides it; those circles still show." },
+      { kind = "Fixed", area = "Quests",
+        text = "Changing another Quest tracker setting, such as Show quest item buttons, no longer runs Track this zone's quests again. Only turning it on, or entering a zone, does." },
+      { kind = "Improved", area = "Quests",
+        text = "A Quest check zone with some quests tracked and some not shows both Untrack all and Track all, with the zone name still ending before the buttons." },
+    },
+  },
   { version = "0.6.7", date = "2026-12-12", status = "prototype, unreleased",
     title = "Quest tracker: the game's tracker stays hidden, and tidier rows",
     changes = {

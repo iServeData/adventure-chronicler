@@ -22,7 +22,10 @@ local U = {}
 ns.ui.tracker = U
 
 local f, bg, header, headHit, foldButton, askButton, sf, child, more, recHeader, itemHolder, menu
-local rows, recRows, items = {}, {}, {}
+local shareHead, shareBar
+local rows, recRows, items, dividers = {}, {}, {}, {}
+local BAR_H = 38                    -- the sharing bar under the heading (0.6.8)
+local DIV_H = 16                    -- a zone divider (0.6.8)
 local WIDTH = 250
 local ICON = 16
 local ITEM = 22
@@ -481,6 +484,47 @@ local function build()
   askButton = W().button(f, "Ask my party", 86, function()
     if ns.ui.questcheck and ns.ui.questcheck.ask then ns.ui.questcheck.ask() end
   end, "gold", 16)
+  -- 0.6.8: Share N in the heading once someone has answered: the tracked quests an answering member hasn't
+  -- done, through the same sharing bar as Quest check's Share all (one quest per press of Share next).
+  shareHead = W().button(f, "Share", 66, function()
+    if ns.ui.questcheck and ns.ui.questcheck.startShareAll then
+      ns.ui.questcheck.startShareAll("tracked quests", U.shareIds or {}, U.shareTitles or {})
+    end
+    U.refresh()
+  end, "dark", 16)
+  shareHead.icon = shareHead:CreateTexture(nil, "ARTWORK")
+  shareHead.icon:SetSize(11, 11); shareHead.icon:SetPoint("LEFT", 6, 0)
+  shareHead.icon:SetTexture(W().media("icon_share"))
+  shareHead.label:ClearAllPoints(); shareHead.label:SetPoint("LEFT", shareHead.icon, "RIGHT", 4, 0)
+  shareHead:SetScript("OnMouseDown", nil); shareHead:SetScript("OnMouseUp", nil)
+  shareHead:SetScript("OnEnter", function(self)
+    tip(self, { "Share", "Offers your tracked quests that someone who answered hasn't done, one per press of "
+      .. "Share next. Level, class and earlier quests still decide whether they can take one." })
+  end)
+  shareHead:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  shareHead:Hide()
+  -- The sharing bar while sharing is going: where you are, the next quest, Share next and Stop.
+  shareBar = CreateFrame("Frame", nil, f)
+  shareBar:SetHeight(BAR_H)
+  shareBar.bg = shareBar:CreateTexture(nil, "BACKGROUND")
+  shareBar.bg:SetAllPoints(); shareBar.bg:SetColorTexture(0.79, 0.64, 0.35, 0.12)
+  shareBar.text = font(shareBar, "GameFontHighlightSmall", 11, { 0.84, 0.67, 0.36 })
+  shareBar.text:SetPoint("TOPLEFT", 6, -5); shareBar.text:SetJustifyH("LEFT"); shareBar.text:SetWordWrap(false)
+  shareBar.next2 = font(shareBar, "GameFontHighlightSmall", 10, { 0.66, 0.6, 0.5 })
+  shareBar.next2:SetPoint("TOPLEFT", 6, -21); shareBar.next2:SetPoint("RIGHT", shareBar, "RIGHT", -6, 0)
+  shareBar.next2:SetJustifyH("LEFT"); shareBar.next2:SetWordWrap(false)
+  shareBar.stop = W().button(shareBar, "Stop", 40, function()
+    QC().stopSharing(); U.refresh()
+    if ns.ui.questcheck and ns.ui.questcheck.refresh then ns.ui.questcheck.refresh() end
+  end, "dark", 16)
+  shareBar.stop:SetPoint("TOPRIGHT", -4, -3)
+  shareBar.go = W().button(shareBar, "Share next", 70, function()
+    if ns.ui.questcheck and ns.ui.questcheck.shareNext then ns.ui.questcheck.shareNext() end
+    U.refresh()
+  end, "gold", 16)
+  shareBar.go:SetPoint("RIGHT", shareBar.stop, "LEFT", -4, 0)
+  shareBar.text:SetPoint("RIGHT", shareBar.go, "LEFT", -4, 0)
+  shareBar:Hide()
   sf, child = W().scroll(f, WIDTH - 16 - BAR_ROOM, 100)
   -- No scrolling in a fight while an item button shows: the game won't let its button move then.
   local wheel = sf:GetScript("OnMouseWheel")
@@ -584,6 +628,16 @@ function U.draw(again)
   local list = T().rows(api)
   local channel = QC().channel(api)
   local units = channel and QC().units(api) or {}
+  -- 0.6.8: zones A to Z, each zone's quests in quest log order, under a divider when there's more than one.
+  local groups
+  list, groups, U.shareIds, U.shareTitles = T().byZone(list)
+  local zoneOf = {}
+  if #groups > 1 then
+    for _, g in ipairs(groups) do
+      if g.rows[1] then zoneOf[g.rows[1].id] = { name = g.zone, n = #g.rows } end
+    end
+  end
+  for _, d in ipairs(dividers) do d:Hide() end
   for _, r in ipairs(rows) do r:Hide(); r.item = nil end
   for _, r in ipairs(recRows) do r:Hide() end
   local recipes = (U.gameState == "parts") and {} or T().recipes(api)
@@ -592,7 +646,9 @@ function U.draw(again)
   local CW = WIDTH - 2 * P - barRoom
   local folded = s.tracker_collapsed == true
   local answered = T().anyAnswered(list)
-  -- The heading: Quests N, Ask my party while no one has answered, and the fold button.
+  local heard = T().anyHeard(list)
+  -- The heading: Quests N, Ask my party while no one's add-on has answered (0.6.8: the game showing a member
+  -- with a quest doesn't count), Share N once someone has, and the fold button.
   header:ClearAllPoints(); header:SetPoint("TOPLEFT", P, -(P - 2))
   header:SetText("Quests" .. (#list > 0 and ("  " .. #list) or ""))
   foldButton:ClearAllPoints(); foldButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -P, -(P - 4))
@@ -600,9 +656,40 @@ function U.draw(again)
   local ask = channel ~= nil and s.tracker_party == true and not answered and #list > 0 and not folded
   askButton:SetShown(ask)
   askButton:ClearAllPoints(); askButton:SetPoint("RIGHT", foldButton, "LEFT", -4, 0)
+  local sh = QC().sharing
+  local nShare = #(U.shareIds or {})
+  local shareOn = channel ~= nil and s.tracker_share == true and answered and nShare > 0 and sh == nil
+    and not folded
+  U.shareHeadShown = shareOn
+  shareHead:SetShown(shareOn)
+  if shareOn then
+    shareHead:SetText("Share " .. nShare)
+    shareHead:ClearAllPoints(); shareHead:SetPoint("RIGHT", foldButton, "LEFT", -4, 0)
+  end
   headHit:ClearAllPoints(); headHit:SetPoint("TOPLEFT", f, "TOPLEFT", P, -(P - 4))
-  headHit:SetPoint("RIGHT", ask and askButton or foldButton, "LEFT", -4, 0)
-  sf:ClearAllPoints(); sf:SetPoint("TOPLEFT", P, -(P + HEAD)); sf:SetWidth(CW); child:SetWidth(CW)
+  headHit:SetPoint("RIGHT", ask and askButton or (shareOn and shareHead) or foldButton, "LEFT", -4, 0)
+  -- The sharing bar, while sharing is going (from here or from Quest check).
+  local barH = 0
+  if sh and channel and not folded then
+    barH = BAR_H + 6
+    shareBar:ClearAllPoints()
+    shareBar:SetPoint("TOPLEFT", f, "TOPLEFT", P, -(P + HEAD)); shareBar:SetWidth(WIDTH - 2 * P)
+    shareBar.text:SetText("Sharing " .. esc(sh.zone) .. "  |cffe8e2d0" .. sh.at .. " of " .. #sh.ids .. "|r")
+    local nxt = QC().nextShare()
+    local took = 0
+    for _, id in ipairs(sh.ids) do
+      for _, st in pairs(sh.replies[id] or {}) do if st == "accepted" then took = took + 1 end end
+    end
+    shareBar.next2:SetText((nxt and ("Next: " .. esc(sh.titles[nxt] or ("Quest " .. nxt))) or "|cff8fd18fAll shared.|r")
+      .. (took > 0 and ("  |cff8fd18f" .. took .. " accepted|r") or ""))
+    shareBar.go:SetEnabled(nxt ~= nil)
+    shareBar.stop:SetText(nxt and "Stop" or "Done")
+    shareBar:Show()
+  else
+    shareBar:Hide()
+  end
+  U.barShown = barH > 0
+  sf:ClearAllPoints(); sf:SetPoint("TOPLEFT", P, -(P + HEAD + barH)); sf:SetWidth(CW); child:SetWidth(CW)
   local y = 0
   local bottoms = {}           -- each row's bottom, to count the ones below the view
   local canMap = s.tracker_map == true and T().canMap(api)
@@ -610,7 +697,29 @@ function U.draw(again)
   local canPin = T().canTrack(api)   -- 0.6.6: always, whether or not Track this zone's quests is on
   local shareColumn = s.tracker_share == true and channel ~= nil
   local focused = T().focused(api)
+  U.dividerNames = {}
+  local nd = 0
   for i, q in ipairs(list) do
+    local z = zoneOf[q.id]
+    if z then
+      nd = nd + 1
+      local d = dividers[nd]
+      if not d then
+        d = CreateFrame("Frame", nil, child)
+        d:SetHeight(DIV_H)
+        d.text = font(d, "GameFontNormalSmall", 10, { 0.79, 0.64, 0.35 })
+        d.text:SetPoint("LEFT", 0, 0); d.text:SetJustifyH("LEFT"); d.text:SetWordWrap(false)
+        d.rule = d:CreateTexture(nil, "ARTWORK")
+        d.rule:SetHeight(1); d.rule:SetColorTexture(0.79, 0.64, 0.35, 0.4)
+        d.rule:SetPoint("LEFT", d.text, "RIGHT", 6, 0); d.rule:SetPoint("RIGHT", d, "RIGHT", 0, 0)
+        dividers[nd] = d
+      end
+      d:ClearAllPoints(); d:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y); d:SetWidth(CW)
+      d.text:SetText(esc(z.name):upper() .. "  |cffa89880" .. z.n .. "|r")
+      d:Show()
+      U.dividerNames[#U.dividerNames + 1] = z.name
+      y = y + DIV_H + 2
+    end
     local r = row(i)
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -y)
@@ -697,7 +806,7 @@ function U.draw(again)
     -- The party, once anyone has answered (until then Ask my party is in the heading).
     for _, t in ipairs(r.dots) do t:Hide() end
     r.party:Hide(); r.dotHit:Hide()
-    if s.tracker_party and channel and answered then h = drawParty(r, q, units, s, h) end
+    if s.tracker_party and channel and heard then h = drawParty(r, q, units, s, h) end
     r:SetHeight(h)
     r:Show()
     bottoms[#bottoms + 1] = y + h
@@ -742,7 +851,7 @@ function U.draw(again)
   -- The height limit: past it the list scrolls with the mouse wheel while the pointer is over it.
   local screen = UIParent and UIParent.GetHeight and tonumber(UIParent:GetHeight()) or 768
   local top = f.GetTop and f:GetTop()
-  local maxView = T().heightLimit(s.tracker_height, top, screen, BOTTOM_GAP) - (P + HEAD) - P - 14
+  local maxView = T().heightLimit(s.tracker_height, top, screen, BOTTOM_GAP) - (P + HEAD + barH) - P - 14
   local view = math.max(40, math.min(content, maxView))
   -- Room for the scroll bar only when the list is taller than the view, so the right edge matches the left.
   local room = (not folded and content > maxView) and BAR_ROOM or 0
@@ -764,7 +873,7 @@ function U.draw(again)
   end
   sf:SetShown(not folded)
   if folded then f:SetHeight(P + HEAD + P - 6)
-  else f:SetHeight(math.max(30, (P + HEAD) + view + extra + P)) end
+  else f:SetHeight(math.max(30, (P + HEAD + barH) + view + extra + P)) end
   paintBackground()
   f:SetShown(#list > 0 or #recipes > 0)
   U.placeItems()
@@ -789,7 +898,11 @@ function U.apply()
   U.applied = U.on()
   U.refresh()
   if not U.on() and f then f:Hide() end
-  U.zoneSoon(false)
+  -- 0.6.8: only turning Track this zone's quests on (or loading with it on) runs it here, not any other
+  -- setting change; zone changes run it from init.lua.
+  local zoneOn = (App().settings or {}).tracker_zone == true
+  if zoneOn and not U.zoneWas then U.zoneSoon(false) end
+  U.zoneWas = zoneOn
 end
 
 -- After a fight: finish a swap or a redraw that had to wait.

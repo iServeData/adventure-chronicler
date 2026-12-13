@@ -9,6 +9,7 @@ local U = {}
 ns.ui.questcheck = U
 
 local f, input, results, askButton, askNote, scroll, body, empty, summary, allButton, bar
+local shareTracked, shareEvery
 local rows, heads = {}, {}
 U.collapsed = {}   -- zone -> true while folded (0.4.4); kept for the session
 local COLOUR = { done = "8fd18f", in_log = "e0c070", not_done = "f0e6cf", no_addon = "a89880" }
@@ -179,11 +180,11 @@ local function head(i)
     U.refresh()
   end)
   -- Share all (0.5.0): the zone's quests someone who answered hasn't done, one per press of Share next.
-  h.shareAll = W().button(h, "Share all", 96, function() U.startShareAll(h.zone, h.shareIds, h.titles) end,
+  h.shareAll = W().button(h, "Share all", 104, function() U.startShareAll(h.zone, h.shareIds, h.titles) end,
     "dark", 18)
   h.shareAll:SetPoint("RIGHT", h, "RIGHT", 0, 1)
   -- Track all / Untrack all (0.6.5): the zone's quests on the game's watch list or off it, in one press.
-  h.trackAll = W().button(h, "Track all", 96, function(self) U.setZone(h.quests, self.want ~= false) end, "dark", 18)
+  h.trackAll = W().button(h, "Track all", 104, function(self) U.setZone(h.quests, self.want ~= false) end, "dark", 18)
   h.untrackAll = W().button(h, "Untrack all", 104, function() U.setZone(h.quests, false) end, "dark", 18)
   heads[i] = h
   return h
@@ -210,10 +211,12 @@ function U.startShareAll(zone, ids, titles)
     App().print(why == "alone" and "Join a party to share." or why == "empty" and "Nothing here to share."
       or "The game didn't send the notice; try again in a few seconds.")
   else
-    App().print("Sharing " .. #QC().sharing.ids .. " quests from " .. tostring(zone)
-      .. ". Press Share next for each one.")
+    local n = #QC().sharing.ids
+    App().print((zone == "tracked quests" and ("Sharing " .. n .. " tracked quests")
+      or ("Sharing " .. n .. " quests from " .. tostring(zone))) .. ". Press Share next for each one.")
   end
   U.refresh()
+  if ns.ui.tracker and ns.ui.tracker.refresh then ns.ui.tracker.refresh() end
   return ok
 end
 
@@ -225,6 +228,7 @@ function U.shareNext()
   elseif id then App().print(title .. (why == "alone" and ": join a party to share." or " can't be shared now."))
   end
   U.refresh()
+  if ns.ui.tracker and ns.ui.tracker.refresh then ns.ui.tracker.refresh() end
 end
 
 -- The sharing bar (0.5.0), at the top of the list while Share all is going: where you are, who took
@@ -238,7 +242,10 @@ local function buildBar()
   bar.text = W().text(bar, "body", 12, W().CREAM)
   bar.text:SetPoint("TOPLEFT", 8, -6); bar.text:SetPoint("RIGHT", bar, "RIGHT", -190, 0)
   bar.text:SetJustifyH("LEFT")
-  bar.stop = W().button(bar, "Stop", 60, function() QC().stopSharing(); U.refresh() end, "dark", 22)
+  bar.stop = W().button(bar, "Stop", 60, function()
+    QC().stopSharing(); U.refresh()
+    if ns.ui.tracker and ns.ui.tracker.refresh then ns.ui.tracker.refresh() end
+  end, "dark", 22)
   bar.stop:SetPoint("TOPRIGHT", -6, -6)
   bar.next = W().button(bar, "Share next", 110, function() U.shareNext() end, "gold", 22)
   bar.next:SetPoint("RIGHT", bar.stop, "LEFT", -6, 0)
@@ -302,7 +309,39 @@ local function refresh()
   U.allFolded = allFolded
   if #groups > 1 then allButton:Show() else allButton:Hide() end
   allButton:SetText(allFolded and "Expand all" or "Collapse all")
-  local listTop = #groups > 1 and -266 or -238
+  -- Share tracked / Share all (0.6.8): the quests someone who answered hasn't done, tracked ones or every
+  -- zone's, zones A to Z. Share all shows when they're in more than one zone (one zone has its own button).
+  U.everyIds, U.trackedIds, U.everyTitles = {}, {}, {}
+  local zonesWith = 0
+  for _, g in ipairs(groups) do
+    if #g.shareIds > 0 then zonesWith = zonesWith + 1 end
+    local want = {}
+    for _, id in ipairs(g.shareIds) do want[id] = true end
+    for _, q in ipairs(g.rows) do
+      U.everyTitles[q.id] = q.title
+      if want[q.id] then
+        U.everyIds[#U.everyIds + 1] = q.id
+        if canTrack and TR().isWatched(api, q.id, q.index) then U.trackedIds[#U.trackedIds + 1] = q.id end
+      end
+    end
+  end
+  U.canShareEvery = channel ~= nil and sh == nil and #U.everyIds > 1 and zonesWith > 1
+  U.canShareTracked = channel ~= nil and sh == nil and #U.trackedIds > 0
+  local anchor = #groups > 1 and allButton or nil
+  for _, pair in ipairs({ { shareEvery, U.canShareEvery, "Share all " .. #U.everyIds },
+                          { shareTracked, U.canShareTracked, "Share tracked " .. #U.trackedIds } }) do
+    local b, on, text = pair[1], pair[2], pair[3]
+    b:SetShown(on)
+    if on then
+      b:SetText(text)
+      b:ClearAllPoints()
+      if anchor then b:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+      else b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -34, -238) end
+      anchor = b
+    end
+  end
+  local topRow = #groups > 1 or U.canShareEvery or U.canShareTracked
+  local listTop = topRow and -266 or -238
   if U.listTop ~= listTop then
     U.listTop = listTop
     scroll:SetPoint("TOPLEFT", 20, listTop)
@@ -321,24 +360,24 @@ local function refresh()
     h.canShareAll = channel ~= nil and #g.shareIds > 1 and sh == nil
     h.shareAll:SetShown(h.canShareAll)
     if h.canShareAll then h.shareAll:SetText("Share all " .. #g.shareIds) end
-    -- Track all / Untrack all (0.6.7: one button): Track all while any of the zone's quests is untracked,
-    -- Untrack all once they all are. It sits left of Share all; the zone text stops before the buttons.
+    -- Track all / Untrack all (0.6.8): Track all while any of the zone's quests is untracked, Untrack all
+    -- while any is tracked, so a partly tracked zone shows both. From the right: Share all, Track all,
+    -- Untrack all; the zone text stops before the buttons.
     h.quests = {}
     for _, q in ipairs(g.rows) do if q.index then h.quests[#h.quests + 1] = { id = q.id, index = q.index } end end
     h.canTrackAll = canTrack and TR().wouldChange(api, h.quests, true) > 0
-    h.canUntrackAll = canTrack and not h.canTrackAll and TR().wouldChange(api, h.quests, false) > 0
-    h.untrackAll:Hide()
-    local tb = h.canTrackAll or h.canUntrackAll
-    h.trackAll:SetShown(tb)
+    h.canUntrackAll = canTrack and TR().wouldChange(api, h.quests, false) > 0
     local left = h.canShareAll and h.shareAll or nil
-    if tb then
-      h.trackAll:SetText(h.canTrackAll and "Track all" or "Untrack all")
-      h.trackAll.want = h.canTrackAll
-      h.trackAll:ClearAllPoints()
-      if left then h.trackAll:SetPoint("RIGHT", left, "LEFT", -6, 0)
-      else h.trackAll:SetPoint("RIGHT", h, "RIGHT", 0, 1) end
-      left = h.trackAll
+    for _, pair in ipairs({ { h.trackAll, h.canTrackAll }, { h.untrackAll, h.canUntrackAll } }) do
+      local b, on = pair[1], pair[2]
+      b:SetShown(on)
+      if on then
+        b:ClearAllPoints()
+        if left then b:SetPoint("RIGHT", left, "LEFT", -6, 0) else b:SetPoint("RIGHT", h, "RIGHT", 0, 1) end
+        left = b
+      end
     end
+    h.trackAll:SetText("Track all"); h.trackAll.want = true
     h.text:ClearAllPoints(); h.text:SetPoint("LEFT", 0, 0)
     if left then h.text:SetPoint("RIGHT", left, "LEFT", -8, 0) else h.text:SetPoint("RIGHT", h, "RIGHT", 0, 0) end
     h:Show()
@@ -454,6 +493,14 @@ local function build()
   allButton = W().button(f, "Collapse all", 110, function() U.toggleAll() end, "dark", 22)
   allButton:SetPoint("TOPRIGHT", -34, -238)
   allButton:Hide()
+  -- 0.6.8: Share tracked and Share all beside Collapse all, through the same sharing bar.
+  shareEvery = W().button(f, "Share all", 104, function()
+    U.startShareAll("every zone", U.everyIds or {}, U.everyTitles or {})
+  end, "dark", 22)
+  shareTracked = W().button(f, "Share tracked", 124, function()
+    U.startShareAll("tracked quests", U.trackedIds or {}, U.everyTitles or {})
+  end, "dark", 22)
+  shareEvery:Hide(); shareTracked:Hide()
   scroll, body = W().scroll(f, 490, 196)
   summary = W().text(body, "body", 12, W().CREAM)
   summary:SetJustifyH("LEFT")
@@ -514,6 +561,7 @@ function U.toggleAll()
 end
 
 -- For the load test: whether Collapse all / Expand all shows, and what it says.
+function U.shareTopShown() return U.canShareTracked == true, U.canShareEvery == true end
 function U.allButton() return allButton and allButton:IsShown() ~= false, allButton and allButton.label:GetText() end
 
 function U.results() return results and results:GetText() end

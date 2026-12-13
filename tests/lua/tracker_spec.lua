@@ -232,6 +232,23 @@ describe("Quest tracker round 2 (0.6.1)", function()
     assert.is_false(T.answered({ members = { { name = "Fixturea", status = "no_addon" } } }))
     assert.is_true(T.answered({ members = { { name = "Fixturea", status = "done" } } }))
     assert.is_false(T.anyAnswered({}))
+    -- 0.6.8: the game showing a nearby member with the quest isn't an answer, but it is something to draw.
+    local seen = { members = { { name = "Fixturea", status = "in_log", seen = true } } }
+    assert.is_false(T.answered(seen)); assert.is_true(T.heard(seen))
+    assert.is_false(T.anyAnswered({ seen })); assert.is_true(T.anyHeard({ seen }))
+  end)
+
+  it("groups tracked quests by zone A to Z, each zone in quest log order (0.6.8)", function()
+    local function q(id, zone, share)
+      return { id = id, title = "Fixture " .. id, zone = zone, members = {}, share = share and { "Fixturea" } or {},
+               pushable = true }
+    end
+    local rows, groups, ids, titles = T.byZone({ q(1, "Fixture Vale", true), q(2, "Fixture Lands"),
+                                                 q(3, "Fixture Vale"), q(4, "Fixture Lands", true) })
+    assert.same({ 2, 4, 1, 3 }, { rows[1].id, rows[2].id, rows[3].id, rows[4].id })
+    assert.equal(2, #groups); assert.equal("Fixture Lands", groups[1].zone)
+    assert.same({ 4, 1 }, ids)
+    assert.equal("Fixture 3", titles[3])
   end)
 
   it("opens the map with whichever function the client has", function()

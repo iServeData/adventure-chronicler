@@ -2,6 +2,15 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.8 · 2026-12-12 · Quest tracker: zone dividers and Share; Quest check: Share tracked and both Track buttons (prototype, unreleased)
+
+- **New** (Quests): With quests from more than one zone, the tracker puts a small divider with the zone's name and count above each zone's quests. Zones go A to Z, as in Quest check.
+- **New** (Quests): Once someone's add-on has answered, the tracker's heading shows Share with a count: your tracked quests someone who answered hasn't done, offered one per press of Share next in a sharing bar under the heading.
+- **New** (Quests): Quest check has Share tracked and Share all beside Collapse all, through the same sharing bar. The Share all on each zone stays.
+- **Fixed** (Quests): Ask my party stays in the tracker's heading until someone's add-on answers. The game showing a nearby member with a quest no longer hides it; those circles still show.
+- **Fixed** (Quests): Changing another Quest tracker setting, such as Show quest item buttons, no longer runs Track this zone's quests again. Only turning it on, or entering a zone, does.
+- **Improved** (Quests): A Quest check zone with some quests tracked and some not shows both Untrack all and Track all, with the zone name still ending before the buttons.
+
 ## 0.6.7 · 2026-12-12 · Quest tracker: the game's tracker stays hidden, and tidier rows (prototype, unreleased)
 
 - **Fixed** (Quests): The game's own quest tracker no longer shows through ours in fights or when you target an enemy.

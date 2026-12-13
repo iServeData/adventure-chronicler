@@ -40,7 +40,9 @@ or a Markdown, text or HTML file.
   default) with Pin, and Track all and Untrack all on each zone in Quest check. 0.6.6 gives Quest check the
   tracker's icons and turn-in mark, and shows Pin whether or not zone tracking is on. 0.6.7 keeps the game's
   tracker hidden in fights and when targeting, puts the quest item button inside the row, moves the "?" to
-  the second line, and gives each Quest check zone one Track all or Untrack all button.
+  the second line, and gives each Quest check zone one Track all or Untrack all button. 0.6.8 adds
+  zone dividers in the tracker, Share in its heading, Share tracked and Share all in Quest check, and both
+  Track all and Untrack all on a partly tracked zone.
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.

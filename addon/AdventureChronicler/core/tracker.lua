@@ -268,14 +268,40 @@ T.SHAPE_WORDS = { in_log = "has it", done = "done", not_done = "not done", no_ad
 
 -- True when anyone in the group has an answer for this quest (an add-on answer, or the game showing
 -- they have it). Until then the tracker shows Ask my party in its heading instead of rows of no answer.
+-- 0.6.8: only an answer from someone's add-on counts here. The game showing a nearby member with the quest
+-- (seen) doesn't, so Ask my party stays in the heading until someone actually answers.
 function T.answered(q)
-  for _, m in ipairs(q.members or {}) do if m.status ~= "no_addon" then return true end end
+  for _, m in ipairs(q.members or {}) do if m.status ~= "no_addon" and not m.seen then return true end end
   return false
 end
 
 function T.anyAnswered(list)
   for _, q in ipairs(list or {}) do if T.answered(q) then return true end end
   return false
+end
+
+-- Anything to draw circles for: an add-on answer or the game showing a member with the quest (0.6.8).
+function T.heard(q)
+  for _, m in ipairs(q.members or {}) do if m.status ~= "no_addon" then return true end end
+  return false
+end
+
+function T.anyHeard(list)
+  for _, q in ipairs(list or {}) do if T.heard(q) then return true end end
+  return false
+end
+
+-- 0.6.8: the tracked quests by zone, zones A to Z as in Quest check, each zone's quests in quest log order.
+-- Returns the rows in that order, the zone groups, and the tracked quests someone who answered hasn't done
+-- (for Share in the heading) with their titles.
+function T.byZone(list)
+  local groups = QC().groups(list or {})
+  local out, ids, titles = {}, {}, {}
+  for _, g in ipairs(groups) do
+    for _, q in ipairs(g.rows) do out[#out + 1] = q; titles[q.id] = q.title end
+    for _, id in ipairs(g.shareIds) do ids[#ids + 1] = id end
+  end
+  return out, groups, ids, titles
 end
 
 -- An objective as its words and its count, the count right-aligned in the tracker: "Stolen Ore", "0/40".
