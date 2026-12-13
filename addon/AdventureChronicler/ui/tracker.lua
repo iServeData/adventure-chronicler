@@ -26,7 +26,6 @@ local rows, recRows, items = {}, {}, {}
 local WIDTH = 250
 local ICON = 16
 local ITEM = 22
-local MARK = 12                     -- room for the turn-in mark before a finished quest's title
 local BAR_ROOM = 12                 -- the scroll bar and a gap, right of the list, only while it scrolls
 local barRoom = 0                   -- the room kept for the scroll bar on this draw (0 or BAR_ROOM)
 local BOTTOM_GAP = 24               -- the list stops this far above the bottom of the screen
@@ -105,29 +104,65 @@ end
 
 local hooked = false
 
+-- 0.6.7: hidden means moved into a hidden frame of ours, not only Hide(). The game shows its tracker again on
+-- its own (for example when you target something), and once a fight starts an add-on can't hide it then,
+-- because the game's quest item buttons make it a protected frame. Inside a hidden parent it stays out of
+-- sight whatever the game does, and it is put back where it was when ours is turned off.
+local hiddenParent, keptParent
+local function tuckAway(g)
+  if not hiddenParent then
+    hiddenParent = CreateFrame("Frame")
+    hiddenParent:Hide()
+  end
+  if g.GetParent and g.SetParent and g:GetParent() ~= hiddenParent then
+    keptParent = g:GetParent()
+    pcall(g.SetParent, g, hiddenParent)
+  end
+  pcall(g.Hide, g)
+end
+local function bringBack(g)
+  if keptParent and g.SetParent then pcall(g.SetParent, g, keptParent) end
+  keptParent = nil
+  pcall(g.Show, g)
+end
+function U.tuckedAway()
+  local g = gameTracker()
+  return g ~= nil and hiddenParent ~= nil and g.GetParent ~= nil and g:GetParent() == hiddenParent
+end
+
 -- Puts the game's tracker in the state it should be in. Never in a fight; it is done when the fight ends.
 -- The game's tracker is only shown again when we were the ones who hid it.
 local function syncGame()
   local g = gameTracker()
   if not g then return end
   local want = wanted()
-  if want == U.gameState then return end
+  if want == U.gameState then
+    -- 0.6.7: put it right again if the game brought its quests back (seen after many watch-list changes).
+    if want == "shown" then return end
+    if inFight() then U.afterCombat = true; return end
+    if want == "hidden" and g.GetParent and g:GetParent() ~= hiddenParent then tuckAway(g) end
+    if want == "parts" then setParts(true) end
+    return
+  end
   if inFight() then U.afterCombat = true; return end
   if not hooked and g.HookScript then
     hooked = true
-    g:HookScript("OnShow", function(self) if U.gameState == "hidden" then pcall(self.Hide, self) end end)
+    g:HookScript("OnShow", function(self)
+      if U.gameState == "hidden" and not inFight() then pcall(self.Hide, self) end
+    end)
   end
   if U.gameState == "parts" then setParts(false) end
+  local was = U.gameState
   if want == "hidden" then
     U.gameState = "hidden"
-    pcall(g.Hide, g)
+    tuckAway(g)
   elseif want == "parts" then
     U.gameState = "parts"
-    pcall(g.Show, g); setParts(true)
+    if was == "hidden" then bringBack(g) else pcall(g.Show, g) end
+    setParts(true)
   else
-    local was = U.gameState
     U.gameState = "shown"
-    if was == "hidden" then pcall(g.Show, g) end
+    if was == "hidden" then bringBack(g) end
   end
 end
 
@@ -461,6 +496,10 @@ local function build()
   itemHolder = CreateFrame("Frame", nil, UIParent)
   itemHolder:SetAllPoints(UIParent)
   itemHolder:SetFrameStrata("LOW")
+  -- Above the tracker's background and rows, now that the buttons sit inside it (0.6.7).
+  if itemHolder.SetFrameLevel and f.GetFrameLevel then
+    pcall(itemHolder.SetFrameLevel, itemHolder, (tonumber(f:GetFrameLevel()) or 1) + 20)
+  end
   f:Hide()
 end
 
@@ -473,13 +512,13 @@ function U.placeItems()
     local r = rows[i]
     local want = r ~= nil and r:IsShown() and r.item ~= nil and f:IsShown() and not App().settings.tracker_collapsed
     if want then
-      local top = r.top or 0
+      local top = (r.top or 0) + (r.itemY or 0)
       want = top >= off - 2 and top + ITEM <= off + view + 2
     end
     local b = want and item(i) or items[i]
     if b and want then
       b:ClearAllPoints()
-      b:SetPoint("TOPRIGHT", r, "TOPLEFT", -(pad() + 4), 3)
+      b:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -(r.itemY or 0))
       b.logIndex = r.logIndex
       local id = "item:" .. r.item.itemID
       if b:GetAttribute("item1") ~= id then b:SetAttribute("item1", id) end
@@ -599,8 +638,9 @@ function U.draw(again)
     r.band:SetShown(isFocus); r.edge:SetShown(isFocus)
     -- The title stops before the icons and ends in "..." when it's longer; hover shows the quest popup.
     local tw = CW - x
-    local markW = q.complete and MARK or 0
-    r.mark:SetShown(q.complete == true)
+    -- 0.6.7: the turn-in mark sits on the line under the title, so titles stay lined up.
+    local markW = 0
+    r.mark:Hide()
     r.title:ClearAllPoints(); r.title:SetPoint("LEFT", markW, 0)
     r.title:SetWidth(tw - markW)
     r.title:SetText(esc(T().titleText(q)))
@@ -637,7 +677,7 @@ function U.draw(again)
         words:ClearAllPoints(); words:SetPoint("TOPLEFT", 10, -h); words:SetPoint("RIGHT", r, "RIGHT", -44, 0)
         count:ClearAllPoints(); count:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -h); count:SetWidth(42)
         if o.ready then
-          words:SetText("|cff40c040Ready to turn in|r"); count:SetText("")
+          words:SetText("|cffffd100?|r  |cff40c040Ready to turn in|r"); count:SetText("")
         elseif o.failed then
           local c = DIM_RED_FONT_COLOR
           local hex = (c and c.GenerateHexColor) and c:GenerateHexColor() or "ffcc1919"
@@ -651,11 +691,13 @@ function U.draw(again)
         h = h + math.max(12, (tonumber(words:GetStringHeight()) or 12)) + 1
       end
     end
+    -- 0.6.7: the quest's item button inside the row, at the right under the counts, as the game's is.
+    r.itemY = nil
+    if r.item then r.itemY = h + 2; h = h + ITEM + 4 end
     -- The party, once anyone has answered (until then Ask my party is in the heading).
     for _, t in ipairs(r.dots) do t:Hide() end
     r.party:Hide(); r.dotHit:Hide()
     if s.tracker_party and channel and answered then h = drawParty(r, q, units, s, h) end
-    if r.item then h = math.max(h, ITEM + 2) end
     r:SetHeight(h)
     r:Show()
     bottoms[#bottoms + 1] = y + h

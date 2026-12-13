@@ -183,7 +183,7 @@ local function head(i)
     "dark", 18)
   h.shareAll:SetPoint("RIGHT", h, "RIGHT", 0, 1)
   -- Track all / Untrack all (0.6.5): the zone's quests on the game's watch list or off it, in one press.
-  h.trackAll = W().button(h, "Track all", 96, function() U.setZone(h.quests, true) end, "dark", 18)
+  h.trackAll = W().button(h, "Track all", 96, function(self) U.setZone(h.quests, self.want ~= false) end, "dark", 18)
   h.untrackAll = W().button(h, "Untrack all", 104, function() U.setZone(h.quests, false) end, "dark", 18)
   heads[i] = h
   return h
@@ -321,24 +321,26 @@ local function refresh()
     h.canShareAll = channel ~= nil and #g.shareIds > 1 and sh == nil
     h.shareAll:SetShown(h.canShareAll)
     if h.canShareAll then h.shareAll:SetText("Share all " .. #g.shareIds) end
-    -- Track all and Untrack all show only when they'd change something; they sit left of Share all.
+    -- Track all / Untrack all (0.6.7: one button): Track all while any of the zone's quests is untracked,
+    -- Untrack all once they all are. It sits left of Share all; the zone text stops before the buttons.
     h.quests = {}
     for _, q in ipairs(g.rows) do if q.index then h.quests[#h.quests + 1] = { id = q.id, index = q.index } end end
     h.canTrackAll = canTrack and TR().wouldChange(api, h.quests, true) > 0
-    h.canUntrackAll = canTrack and TR().wouldChange(api, h.quests, false) > 0
-    local anchor, gap = h, 0
-    if h.canShareAll then anchor, gap = h.shareAll, -6 end
-    h.untrackAll:SetShown(h.canUntrackAll)
-    if h.canUntrackAll then
-      h.untrackAll:ClearAllPoints()
-      h.untrackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", gap, anchor == h and 1 or 0)
-      anchor, gap = h.untrackAll, -6
-    end
-    h.trackAll:SetShown(h.canTrackAll)
-    if h.canTrackAll then
+    h.canUntrackAll = canTrack and not h.canTrackAll and TR().wouldChange(api, h.quests, false) > 0
+    h.untrackAll:Hide()
+    local tb = h.canTrackAll or h.canUntrackAll
+    h.trackAll:SetShown(tb)
+    local left = h.canShareAll and h.shareAll or nil
+    if tb then
+      h.trackAll:SetText(h.canTrackAll and "Track all" or "Untrack all")
+      h.trackAll.want = h.canTrackAll
       h.trackAll:ClearAllPoints()
-      h.trackAll:SetPoint("RIGHT", anchor, anchor == h and "RIGHT" or "LEFT", gap, anchor == h and 1 or 0)
+      if left then h.trackAll:SetPoint("RIGHT", left, "LEFT", -6, 0)
+      else h.trackAll:SetPoint("RIGHT", h, "RIGHT", 0, 1) end
+      left = h.trackAll
     end
+    h.text:ClearAllPoints(); h.text:SetPoint("LEFT", 0, 0)
+    if left then h.text:SetPoint("RIGHT", left, "LEFT", -8, 0) else h.text:SetPoint("RIGHT", h, "RIGHT", 0, 0) end
     h:Show()
     y = y + 26
     if not U.collapsed[g.zone] then
@@ -349,11 +351,12 @@ local function refresh()
         r:SetPoint("TOPLEFT", 10, -y); r:SetPoint("RIGHT", body, "RIGHT", 0, 0)
         r.questId, r.questTitle = q.id, q.title
         local done = mine[q.id] ~= nil and mine[q.id].complete == true
-        r.mark:SetShown(done); r.finished = done
-        r.title:ClearAllPoints(); r.title:SetPoint("LEFT", done and 12 or 0, 0)
+        -- 0.6.7: the turn-in mark goes on the line under the title, so titles stay lined up.
+        r.mark:Hide(); r.finished = done
+        r.title:ClearAllPoints(); r.title:SetPoint("LEFT", 0, 0)
         r.title:SetWidth(0)   -- a reused row: back to its natural width before measuring
         r.title:SetText(esc(q.title) .. "  |cffa89880" .. q.id .. "|r")
-        r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4 + (done and 12 or 0)))
+        r.head:SetWidth(math.max(60, (tonumber(r.title:GetStringWidth()) or 200) + 4))
         questHover(r.head, q)
         -- Share (0.5.0) only where it can help: in a group, shareable, and someone might still take it.
         r.canShare = channel ~= nil and QC().worthSharing(q)
@@ -373,9 +376,9 @@ local function refresh()
         if canTrack then paintTrack(r) end
         -- A long title stops before the icons and ends in "...".
         local room = (tonumber(body:GetWidth()) or 0) - 10 - x - 8
-        local want = (tonumber(r.title:GetStringWidth()) or 200) + (done and 12 or 0)
+        local want = tonumber(r.title:GetStringWidth()) or 200
         if room > 60 and want > room then
-          r.title:SetWidth(room - (done and 12 or 0)); r.head:SetWidth(room)
+          r.title:SetWidth(room); r.head:SetWidth(room)
         end
         local top = 21
         local bits = {}
@@ -383,6 +386,7 @@ local function refresh()
           bits[#bits + 1] = "|cff" .. COLOUR[m.status] .. esc(m.name) .. ": " .. QC().LABEL[m.status] .. "|r"
         end
         local line = #bits > 0 and table.concat(bits, "   ") or "|cffa89880No one else in your group.|r"
+        if done then line = "|cffffd100?|r |cff40c040Ready to turn in|r   " .. line end
         if #q.share > 0 and q.pushable == true then
           line = line .. "\n|cff8fd18fCould share with " .. table.concat(q.share, ", ") .. "|r"
         elseif channel and q.pushable == false then

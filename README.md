@@ -38,7 +38,9 @@ or a Markdown, text or HTML file.
   a mark on the focused quest, titles in the game's difficulty colours, and Professions. 0.6.3 adds the game's
   gold turn-in mark on finished quests. 0.6.5 adds Failed on failed quests, Track this zone's quests (off by
   default) with Pin, and Track all and Untrack all on each zone in Quest check. 0.6.6 gives Quest check the
-  tracker's icons and turn-in mark, and shows Pin whether or not zone tracking is on.
+  tracker's icons and turn-in mark, and shows Pin whether or not zone tracking is on. 0.6.7 keeps the game's
+  tracker hidden in fights and when targeting, puts the quest item button inside the row, moves the "?" to
+  the second line, and gives each Quest check zone one Track all or Untrack all button.
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.

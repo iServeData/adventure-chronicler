@@ -152,5 +152,9 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 122 | 0.6.6: open Quest check with quests in your log | Each quest shows icons from the right: Focus, Pin, Map, Share, Track tick. Faint is off, bright is on; clicking each does what it says; the columns line up when Share is missing; a long title ends in "..." before the icons |
 | 123 | A finished quest in Quest check | The gold "?" shows before its title |
 | 124 | With Track this zone's quests off, look at the tracker | Pin still shows on each quest; pinning there and in Quest check stay in step |
+| 125 | 0.6.7: with our tracker on, press Tab to target an enemy, then fight it | The game's own tracker stays hidden the whole time; turning our tracker off brings the game's back |
+| 126 | Track a quest with a usable item | The item button sits inside the row at the right, under the objective counts, and works in and out of fights |
+| 127 | Finish a quest's objectives | The gold "?" shows on the second line before Ready to turn in, in the tracker and Quest check; titles stay lined up |
+| 128 | Open Quest check on a zone with a long name | One button shows: Track all while any quest is untracked, otherwise Untrack all; the name ends in "..." before it |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

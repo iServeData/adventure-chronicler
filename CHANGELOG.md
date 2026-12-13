@@ -2,6 +2,13 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.7 · 2026-12-12 · Quest tracker: the game's tracker stays hidden, and tidier rows (prototype, unreleased)
+
+- **Fixed** (Quests): The game's own quest tracker no longer shows through ours in fights or when you target an enemy.
+- **Improved** (Quests): The quest item button sits inside the quest's row, at the right under the objective counts.
+- **Improved** (Quests): The gold "?" on a finished quest moves to the second line, before Ready to turn in, in the tracker and Quest check, so titles stay lined up.
+- **Improved** (Quests): Each Quest check zone has one button, Track all or Untrack all, and the zone name no longer runs under it.
+
 ## 0.6.6 · 2026-12-12 · Quest check: icons like the tracker's, the turn-in mark and Pin everywhere (prototype, unreleased)
 
 - **Improved** (Quests): Quest check shows icons in place of the Track and Share buttons, the same as the tracker's, from the right: Focus, Pin, Map, Share, then a Track tick. Bright is on, faint is off, and the columns line up.

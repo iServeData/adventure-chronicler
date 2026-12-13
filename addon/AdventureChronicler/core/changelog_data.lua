@@ -4,6 +4,19 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.7", date = "2026-12-12", status = "prototype, unreleased",
+    title = "Quest tracker: the game's tracker stays hidden, and tidier rows",
+    changes = {
+      { kind = "Fixed", area = "Quests",
+        text = "The game's own quest tracker no longer shows through ours in fights or when you target an enemy." },
+      { kind = "Improved", area = "Quests",
+        text = "The quest item button sits inside the quest's row, at the right under the objective counts." },
+      { kind = "Improved", area = "Quests",
+        text = "The gold \"?\" on a finished quest moves to the second line, before Ready to turn in, in the tracker and Quest check, so titles stay lined up." },
+      { kind = "Improved", area = "Quests",
+        text = "Each Quest check zone has one button, Track all or Untrack all, and the zone name no longer runs under it." },
+    },
+  },
   { version = "0.6.6", date = "2026-12-12", status = "prototype, unreleased",
     title = "Quest check: icons like the tracker's, the turn-in mark and Pin everywhere",
     changes = {
