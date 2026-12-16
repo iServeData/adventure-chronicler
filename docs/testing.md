@@ -164,5 +164,10 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 134 | With Track this zone's quests on, turn Show quest item buttons off and on | The tracked quests don't change; turning Track this zone's quests off and on again does run it |
 | 135 | 0.6.9: with Track this zone's quests on, enter a zone (or turn the setting off and on) with quests from a neighbouring zone in your log | Only the quests under your zone's heading in the quest log are tracked, plus focused and pinned ones; the neighbouring zone's quests are untracked |
 | 136 | Stand in a subzone of a zone and turn Track this zone's quests off and on | The quests under the zone's heading are tracked; the chat line names the zone, not the subzone |
+| 137 | 0.6.10: with the quest tracker on and Height set to To the screen's bottom, type /reload | After loading, the tracker is as tall as before the reload, not one row |
+| 138 | Move the game's quest tracker (or change the UI scale) with our tracker on | Ours follows and keeps the right height |
+| 139 | Review window: press Select, tick two stopped recordings, press Merge 2 and say yes | A new recording "First and Second" appears with both recordings' events and notes in time order; the time between shows as a pause; both originals are still listed |
+| 140 | While recording, press Select | The recording that's running can't be ticked; Cancel hides the tick boxes |
+| 141 | Export the merged recording and import it on QuestersBoard beside a story that has one of the originals | The import says how many entries are new; what the original already has isn't added twice |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.

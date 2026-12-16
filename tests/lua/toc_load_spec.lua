@@ -158,7 +158,24 @@ describe("addon load (stubbed)", function()
         GetRecipeSchematic = function() return { name = "Fixture Bandage", reagentSlotSchematics = {
           { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 2589 } } } } } end,
       }
+      -- 0.6.10: ours redraws when the game moves its tracker (after a reload it settles late).
+      local hookedOn, hookedName, onMove
+      local keptHook = _G.hooksecurefunc
+      _G.hooksecurefunc = function(o, name, fn)
+        if o == gameTracker then hookedOn, hookedName, onMove = o, name, fn end
+      end
+      local tops = { 300 }
+      gameTracker.GetTop = function() return tops[1] end
       ns.ui.tracker.apply(); ns.ui.tracker.draw()
+      _G.hooksecurefunc = keptHook
+      assert.equal(gameTracker, hookedOn); assert.equal("SetPoint", hookedName)
+      local redraws = 0
+      local keptRefresh = ns.ui.tracker.refresh
+      ns.ui.tracker.refresh = function() redraws = redraws + 1 end
+      onMove(); onMove()                      -- same place twice: one redraw
+      tops[1] = 520; onMove()                 -- moved: another
+      assert.equal(2, redraws)
+      ns.ui.tracker.refresh = keptRefresh
       assert.is_false(gameTracker._shown)
       assert.is_true(ns.ui.tracker.tuckedAway())
       assert.equal(1, ns.ui.tracker.recipeCount)
@@ -183,6 +200,18 @@ describe("addon load (stubbed)", function()
       slash("export")
       assert.truthy(s.exported_at)
       assert.truthy(#printed > 0)
+      -- 0.6.10: Select and Merge in the review window make a new recording; the originals stay.
+      slash("start"); slash("stop")
+      local nBefore = #ns.App.db.order
+      local extra = ns.App.db.order[nBefore]
+      local RV = ns.ui.review
+      RV.picking = true
+      for _, id in ipairs(ns.App.db.order) do RV.picked[id] = true end
+      RV.refresh(); RV.askMerge()
+      local merged = assert(ns.App.merge(RV.pickedIds()))
+      assert.equal(nBefore + 1, #ns.App.db.order)
+      assert.is_false(RV.picking); assert.equal(merged.id, RV.selected)
+      ns.Session.deleteSession(ns.App.db, merged.id); ns.Session.deleteSession(ns.App.db, extra)
       -- The QuestersBoard address: https only, saved in settings, cleared on request.
       local settings = _G.AdventureChroniclerDB.settings
       assert.equal("", settings.questersboard_url)
@@ -256,7 +285,7 @@ describe("addon load (stubbed)", function()
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.6.9", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.10", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -566,7 +595,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.6.9", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.10", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

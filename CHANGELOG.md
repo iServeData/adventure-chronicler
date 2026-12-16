@@ -2,6 +2,11 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.10 · 2026-12-15 · Merge recordings; the quest tracker keeps its height after a reload (prototype, unreleased)
+
+- **New** (Review): Select under the list of recordings shows a tick box on each stopped one. Merge makes one new recording from the ticked ones in time order, with the time between them as pauses and their notes and bookmarks kept. The originals stay until you delete them.
+- **Fixed** (Quests): With Height set to To the screen's bottom, the quest tracker no longer shrinks to one row after a reload. It measures again once the game's tracker has settled, and whenever the game moves it.
+
 ## 0.6.9 · 2026-12-12 · Track this zone's quests uses your quest log's zone headings (prototype, unreleased)
 
 - **Fixed** (Quests): Track this zone's quests tracks the quests under your zone's heading in the quest log. It no longer uses the game's on-map answer, which in some zones counted a neighbouring zone's quests and missed the zone's own.

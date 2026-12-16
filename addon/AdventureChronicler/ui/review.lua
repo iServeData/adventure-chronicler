@@ -4,6 +4,7 @@
 -- 0.3.5: the status line under the title shows the export size; hovering a row shows a tooltip and
 -- clicking it opens the details panel (ui/details.lua); instance enter/leave lines within a second show as
 -- one row (core/details.lua, display only).
+-- 0.6.10: Select and Merge under the list make one new recording from several stopped ones.
 local _, ns = ...
 ns = ns or {}
 ns.ui = ns.ui or {}
@@ -15,6 +16,9 @@ ns.ui.review = R
 local PAGE = 60
 local f, list, listChild, timeline, timelineChild, header, status, pageLabel, titleBox, titleInput, renameLink
 local continueB
+-- 0.6.10: Select shows a tick box on each stopped recording; Merge makes one recording from the ticked ones.
+local selectLink, mergeB, cancelLink
+R.picking, R.picked = false, {}
 local SIZE_EVERY = 15 -- while recording, the export size is worked out again at most this often (seconds)
 local sizeCache = { key = nil, id = nil, bytes = nil, at = 0, pending = false }
 local sessionRows, lineRows = {}, {}
@@ -118,14 +122,23 @@ local function rowsIn(parent, pool, i, width)
   r.text:SetWordWrap(false)
   r.del = ns.ui.widgets.deleteButton(r)
   r.del:SetPoint("RIGHT")
+  r.tick = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
+  r.tick:SetSize(18, 18); r.tick:SetPoint("LEFT", 0, 0); r.tick:Hide()
   pool[i] = r
   return r
 end
 
 local function build()
   f = W().window("AdventureChroniclerReview", W().BRAND .. ": review", 760, 460, { compass = true })
-  list, listChild = W().scroll(f, 220, 366)
+  list, listChild = W().scroll(f, 220, 340)
   list:SetPoint("TOPLEFT", 14, -42)
+  selectLink = W().link(f, "Select", function() R.picking = true; R.picked = {}; R.refresh() end)
+  selectLink:SetPoint("TOPLEFT", 14, -388)
+  mergeB = W().button(f, "Merge", 90, function() R.askMerge() end, "dark", 22)
+  mergeB:SetPoint("TOPLEFT", 14, -386)
+  cancelLink = W().link(f, "Cancel", function() R.picking = false; R.picked = {}; R.refresh() end)
+  cancelLink:SetPoint("LEFT", mergeB, "RIGHT", 8, 0)
+  mergeB:Hide(); cancelLink:Hide()
 
   header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   header:SetPoint("TOPLEFT", 262, -42)
@@ -277,6 +290,32 @@ function R.entries(s)
   return out
 end
 
+-- The ticked recordings, oldest first, as Merge would put them.
+function R.pickedIds()
+  local out = {}
+  for _, id in ipairs(ns.App.db.order) do if R.picked[id] then out[#out + 1] = id end end
+  return out
+end
+
+-- Only stopped recordings can be merged; the one recording now can't be ticked.
+function R.canPick(s) return s and s.state == "stopped" and s.id ~= ns.App.db.active_id end
+
+function R.askMerge()
+  local ids = R.pickedIds()
+  local ok, why = ns.Session.canMerge(ns.App.db, ids)
+  if not ok then ns.App.print(ns.App.MERGE_WHY[why] or why) return end
+  StaticPopup_Show("ADVENTURECHRONICLER_MERGE", tostring(#ids), nil, { ids = ids })
+end
+
+function R.updatePicking()
+  if not selectLink then return end
+  local n = #R.pickedIds()
+  selectLink:SetShown(not R.picking)
+  mergeB:SetShown(R.picking); cancelLink:SetShown(R.picking)
+  mergeB:SetText(n >= 2 and ("Merge " .. n) or "Merge")
+  mergeB:SetEnabled(n >= 2)
+end
+
 function R.refresh()
   if not f or not f:IsShown() then return end
   local App = ns.App
@@ -292,6 +331,17 @@ function R.refresh()
     local name = s.title ~= "" and s.title or stamp(s.started_at)
     local mark = s.id == db.active_id and ("|cffff4040" .. s.state .. "|r ") or ""
     r.text:SetText((s.id == R.selected and "> " or "") .. mark .. name)
+    r.text:SetPoint("LEFT", R.picking and 22 or 4, 0)
+    r.tick:SetShown(R.picking)
+    if R.picking then
+      local can = R.canPick(s)
+      r.tick:SetEnabled(can == true)
+      r.tick:SetChecked(can and R.picked[s.id] == true)
+      r.tick:SetScript("OnClick", function(self)
+        R.picked[s.id] = (can and self:GetChecked() == true) or nil
+        R.updatePicking()
+      end)
+    end
     r:SetScript("OnClick", function()
       if R.selected ~= s.id then ns.ui.details.hide(); timeline.toTop() end
       R.selected = s.id; R.page = 1; R.refresh()
@@ -300,6 +350,7 @@ function R.refresh()
     r:Show()
   end
   list.setContentHeight(i * 18)
+  R.updatePicking()
   for _, r in ipairs(lineRows) do r:Hide() end
   local s = R.selected and db.sessions[R.selected]
   if not s then

@@ -877,6 +877,37 @@ function U.draw(again)
   paintBackground()
   f:SetShown(#list > 0 or #recipes > 0)
   U.placeItems()
+  U.settle(top)
+end
+
+-- 0.6.10: after a reload the game's tracker (which ours is placed against) can still be moving into place
+-- when we measure, so "To the screen's bottom" came out one row tall. If our top has moved since we
+-- measured it, draw again (a few times at most), and draw again whenever the game moves its tracker.
+local settles = 0
+function U.settle(measured)
+  local now = tonumber(f and f.GetTop and f:GetTop())
+  measured = tonumber(measured)
+  if measured and now and math.abs(now - measured) > 2 and settles < 3 then
+    settles = settles + 1
+    U.refresh()
+  else
+    settles = 0
+  end
+end
+
+local watching = false
+function U.watchGameTracker()
+  local g = gameTracker()
+  if watching or not g or not _G.hooksecurefunc then return end
+  watching = true
+  local last
+  _G.hooksecurefunc(g, "SetPoint", function()
+    local t = tonumber(g.GetTop and g:GetTop())
+    if t ~= last then
+      last = t
+      if U.on() then U.refresh() end
+    end
+  end)
 end
 
 function U.refresh()
@@ -894,6 +925,7 @@ end
 
 -- The settings may have changed (or the add-on loaded): put the game's tracker right, and redraw.
 function U.apply()
+  U.watchGameTracker()
   syncGame()
   U.applied = U.on()
   U.refresh()

@@ -4,6 +4,15 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.10", date = "2026-12-15", status = "prototype, unreleased",
+    title = "Merge recordings; the quest tracker keeps its height after a reload",
+    changes = {
+      { kind = "New", area = "Review",
+        text = "Select under the list of recordings shows a tick box on each stopped one. Merge makes one new recording from the ticked ones in time order, with the time between them as pauses and their notes and bookmarks kept. The originals stay until you delete them." },
+      { kind = "Fixed", area = "Quests",
+        text = "With Height set to To the screen's bottom, the quest tracker no longer shrinks to one row after a reload. It measures again once the game's tracker has settled, and whenever the game moves it." },
+    },
+  },
   { version = "0.6.9", date = "2026-12-12", status = "prototype, unreleased",
     title = "Track this zone's quests uses your quest log's zone headings",
     changes = {

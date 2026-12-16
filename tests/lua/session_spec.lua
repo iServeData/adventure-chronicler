@@ -279,4 +279,69 @@ describe("continuing a stopped session", function()
     assert.same({ "recording:null", "paused:player", "recording:null" }, kinds)
     assert.equal("recording", doc.session.state)
   end)
+
+  -- 0.6.10: Merge in the review window.
+  local function rec(title, zone, note)
+    local s = assert(S.start(db, c.now(), { title = title }))
+    c.advance(5)
+    S.observe(db, c.now(), { type = "zone.enter", certainty = "confirmed", data = { zone = zone } })
+    if note then
+      local n = S.addNote(s, c.now(), note, "bookmark")
+      S.observe(db, c.now(), { type = "marker.bookmark", certainty = "confirmed", data = { note_id = n.id } })
+    end
+    c.advance(55); S.stop(db, c.now())
+    return s
+  end
+
+  it("merges stopped recordings into a new one in time order and keeps the originals", function()
+    local a = rec("Morning", "Example Vale", "Start")
+    c.advance(600)
+    local b = rec("Evening", "Example Hills", "End")
+    local m = assert(S.merge(db, c.now(), { b.id, a.id }))
+    assert.equal("Morning and Evening", m.title)
+    assert.equal("stopped", m.state); assert.truthy(db.sessions[a.id]); assert.truthy(db.sessions[b.id])
+    assert.are_not.equal(a.id, m.id); assert.equal(3, #db.order)
+    assert.equal(a.started_at, m.started_at); assert.equal(b.ended_at, m.ended_at)
+    local kinds = {}
+    for _, seg in ipairs(m.segments) do kinds[#kinds + 1] = seg.kind .. ":" .. tostring(seg.reason) end
+    assert.same({ "recording:nil", "paused:player", "recording:nil" }, kinds)
+    assert.equal(S.recordedSeconds(a, c.now()) + S.recordedSeconds(b, c.now()), S.recordedSeconds(m, c.now()))
+    assert.equal(4, #m.observations); assert.equal(2, #m.notes)
+    for i, o in ipairs(m.observations) do assert.equal(i, o.seq) end
+    assert.equal("Example Vale", m.observations[1].data.zone)
+    -- each bookmark still points at its own note, with the new numbers
+    local byId = {}
+    for _, n in ipairs(m.notes) do byId[n.id] = n.text end
+    assert.same({ 1, 2 }, { m.notes[1].id, m.notes[2].id })
+    assert.equal("End", byId[m.observations[4].data.note_id])
+    -- the import checks accept it
+    local doc = ns.Export.build(m, {}, "0.6.10")
+    assert.equal("stopped", doc.session.state)
+    assert.is_nil(doc.session.merged_from)
+  end)
+
+  it("merges only stopped recordings, within the limits", function()
+    local a = rec("One", "Example Vale")
+    assert.same({ false, "few" }, { S.canMerge(db, { a.id }) })
+    local live = assert(S.start(db, c.now(), { title = "Now" }))
+    assert.same({ false, "not_stopped" }, { S.canMerge(db, { a.id, live.id }) })
+    assert.same({ false, "not_found" }, { S.canMerge(db, { a.id, "s-missing" }) })
+    assert.same({ false, "not_found" }, { S.canMerge(db, { a.id, a.id }) })
+    S.stop(db, c.now())
+    local big = { a.id, live.id }
+    a.observations = {}
+    for i = 1, ns.limits.max_observations do a.observations[i] = { seq = i, t = 1, type = "zone.enter", data = {} } end
+    live.observations = { { seq = 1, t = 2, type = "zone.enter", data = {} } }
+    assert.same({ false, "too_big" }, { S.canMerge(db, big) })
+    a.observations = {}
+    for i = #db.order + 1, ns.limits.max_sessions do db.order[i] = db.order[1] end
+    assert.same({ false, "full" }, { S.canMerge(db, big) })
+  end)
+
+  it("names a long merge by its first recording", function()
+    local long = string.rep("x", 70)
+    local t = S.mergedTitle({ { title = long }, { title = long }, { title = "" } })
+    assert.equal(string.rep("x", 70) .. " and 2 more", t)
+    assert.equal("A, B and Untitled", S.mergedTitle({ { title = "A" }, { title = "B" }, { title = "" } }))
+  end)
 end)

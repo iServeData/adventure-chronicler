@@ -43,7 +43,8 @@ or a Markdown, text or HTML file.
   the second line, and gives each Quest check zone one Track all or Untrack all button. 0.6.8 adds
   zone dividers in the tracker, Share in its heading, Share tracked and Share all in Quest check, and both
   Track all and Untrack all on a partly tracked zone. 0.6.9 makes Track this zone's quests use the zone
-  headings in your quest log, with a subzone counting as its zone.
+  headings in your quest log, with a subzone counting as its zone. 0.6.10 keeps the tracker's height after a
+  reload and adds Select and Merge in the review window to make one recording from several.
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.

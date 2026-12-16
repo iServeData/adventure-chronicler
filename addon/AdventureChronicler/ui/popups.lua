@@ -34,6 +34,15 @@ StaticPopupDialogs["ADVENTURECHRONICLER_DELETE_SESSION"] = {
   timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true, preferredIndex = 3,
 }
 
+-- 0.6.10: merge the ticked recordings into a new one; the originals stay.
+StaticPopupDialogs["ADVENTURECHRONICLER_MERGE"] = {
+  text = "Merge %s recordings? They become one new recording in time order, with the time between them as"
+    .. " pauses. The originals are kept.",
+  button1 = "Merge", button2 = "Cancel",
+  OnAccept = function(_, data) ns.App.merge(data.ids) end,
+  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
 StaticPopupDialogs["ADVENTURECHRONICLER_UNSAVED_NOTE"] = {
   text = "Your note isn't saved. Keep editing or discard it?",
   button1 = "Keep editing", button2 = "Discard",

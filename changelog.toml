@@ -8,6 +8,22 @@
 #                       text = one or two sentences
 
 [[release]]
+version = "0.6.10"
+date = "2026-12-15"
+status = "prototype"
+title = "Merge recordings; the quest tracker keeps its height after a reload"
+
+[[release.change]]
+area = "Review"
+kind = "new"
+text = "Select under the list of recordings shows a tick box on each stopped one. Merge makes one new recording from the ticked ones in time order, with the time between them as pauses and their notes and bookmarks kept. The originals stay until you delete them."
+
+[[release.change]]
+area = "Quests"
+kind = "fixed"
+text = "With Height set to To the screen's bottom, the quest tracker no longer shrinks to one row after a reload. It measures again once the game's tracker has settled, and whenever the game moves it."
+
+[[release]]
 version = "0.6.9"
 date = "2026-12-12"
 status = "prototype"

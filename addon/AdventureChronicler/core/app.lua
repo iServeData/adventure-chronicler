@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.6.9"
+App.VERSION = "0.6.10"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -274,6 +274,26 @@ App.CONTINUE_WHY = {
   not_stopped = "Only a stopped session can be continued.",
   not_found = "That session is gone.",
 }
+
+App.MERGE_WHY = {
+  few = "Tick two or more recordings to merge.",
+  not_found = "One of those recordings is gone.",
+  not_stopped = "Only stopped recordings can be merged. Stop the current one first.",
+  full = "There's no room for another recording. Delete one first.",
+  too_big = "Those recordings together hold more than one recording can. Tick fewer.",
+}
+
+-- Merge stopped recordings into a new one (review window, 0.6.10). The originals are kept.
+function App.merge(ids)
+  local m, why = S.merge(App.db, App.now(), ids)
+  if not m then App.print(App.MERGE_WHY[why] or why) return nil end
+  App.print("Merged " .. #ids .. " recordings into " .. m.title .. ". The originals are still there.")
+  if ns.ui and ns.ui.review then
+    ns.ui.review.picking, ns.ui.review.picked, ns.ui.review.selected = false, {}, m.id
+  end
+  App.refresh()
+  return m
+end
 
 -- Continue a stopped session (review window or /ac continue). confirmed = the player said yes.
 function App.continue(id, confirmed)

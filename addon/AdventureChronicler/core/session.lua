@@ -362,6 +362,105 @@ function S.deleteNote(s, now, id)
   return false
 end
 
+-- ---------------------------------------------------------------- merging (0.6.10)
+
+-- Can these stopped recordings be merged into one? True, or false plus a reason: "few" (fewer than two),
+-- "not_found", "not_stopped" (one is recording or paused), "full" (no room for one more recording) or
+-- "too_big" (more events or notes than one recording holds).
+function S.canMerge(db, ids)
+  if type(ids) ~= "table" or #ids < 2 then return false, "few" end
+  local obs, notes, seen = 0, 0, {}
+  for _, id in ipairs(ids) do
+    local s = db.sessions[id]
+    if not s or seen[id] then return false, "not_found" end
+    seen[id] = true
+    if s.state ~= "stopped" or db.active_id == id then return false, "not_stopped" end
+    obs, notes = obs + #s.observations, notes + #s.notes
+  end
+  if #db.order >= L.max_sessions then return false, "full" end
+  if obs > L.max_observations or notes > L.max_notes then return false, "too_big" end
+  return true
+end
+
+-- "A and B", "A, B and C"; past the title limit, "A and 2 more".
+function S.mergedTitle(list)
+  local names = {}
+  for i, s in ipairs(list) do names[i] = (s.title and s.title ~= "") and s.title or "Untitled" end
+  local t = #names == 2 and (names[1] .. " and " .. names[2])
+    or (table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names])
+  if util.utf8len(t) <= L.max_title_chars then return t end
+  local tail = " and " .. (#names - 1) .. " more"
+  return util.utf8cut(names[1], L.max_title_chars - #tail) .. tail
+end
+
+-- Merge stopped recordings into a new one, in time order. The originals are kept (delete them yourself if
+-- you like). The time between them becomes paused time, as when a recording is continued, so nothing is
+-- assumed about it. Events and notes come along with new numbers; a bookmark keeps pointing at its note.
+function S.merge(db, now, ids, rand)
+  local ok, why = S.canMerge(db, ids)
+  if not ok then return nil, why end
+  local list = {}
+  for i, id in ipairs(ids) do list[i] = db.sessions[id] end
+  table.sort(list, function(a, b)
+    if (a.started_at or 0) ~= (b.started_at or 0) then return (a.started_at or 0) < (b.started_at or 0) end
+    return a.id < b.id
+  end)
+  local id = S.newId(now, rand)
+  while db.sessions[id] do id = S.newId(now, rand) end
+  local last = list[#list]
+  local m = {
+    id = id, title = S.mergedTitle(list), state = "stopped", interrupted = false,
+    started_at = list[1].started_at, ended_at = nil, modified_at = now, exported_at = nil,
+    segments = {}, observations = {}, notes = {}, next_seq = 1, next_note = 1,
+    counters = { dropped = 0, dropped_by_type = {}, merged = 0, deleted_by_user = 0 },
+    dedupe = {}, merged_from = {},
+    client = util.copy(last.client or {}), character = util.copy(last.character or {}),
+  }
+  local prevEnd, order = nil, {}
+  for _, s in ipairs(list) do
+    m.merged_from[#m.merged_from + 1] = s.id
+    m.interrupted = m.interrupted or s.interrupted == true
+    if prevEnd and (s.started_at or prevEnd) > prevEnd then
+      m.segments[#m.segments + 1] = { kind = "paused", start = prevEnd, finish = s.started_at, reason = "player" }
+    end
+    for _, seg in ipairs(s.segments or {}) do m.segments[#m.segments + 1] = util.copy(seg) end
+    prevEnd = math.max(prevEnd or 0, s.ended_at or s.modified_at or s.started_at or 0)
+    local noteIds = {}
+    for _, n in ipairs(s.notes or {}) do
+      local c = util.copy(n)
+      c.id = m.next_note; m.next_note = m.next_note + 1
+      noteIds[n.id] = c.id
+      m.notes[#m.notes + 1] = c
+    end
+    for _, o in ipairs(s.observations or {}) do
+      local c = util.copy(o)
+      if c.data and c.data.note_id then c.data.note_id = noteIds[c.data.note_id] or c.data.note_id end
+      m.observations[#m.observations + 1] = c
+      order[c] = #m.observations          -- table.sort isn't stable: equal times keep their order
+    end
+    local k = s.counters or {}
+    m.counters.dropped = m.counters.dropped + (k.dropped or 0)
+    m.counters.merged = m.counters.merged + (k.merged or 0)
+    m.counters.deleted_by_user = m.counters.deleted_by_user + (k.deleted_by_user or 0)
+    local dbt = m.counters.dropped_by_type
+    for t, n in pairs(k.dropped_by_type or {}) do dbt[t] = (dbt[t] or 0) + n end
+  end
+  table.sort(m.observations, function(a, b)
+    if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) < (b.t or 0) end
+    return order[a] < order[b]
+  end)
+  for i, o in ipairs(m.observations) do o.seq = i end
+  m.next_seq = #m.observations + 1
+  table.sort(m.notes, function(a, b)
+    if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) < (b.t or 0) end
+    return a.id < b.id
+  end)
+  m.ended_at = prevEnd
+  db.sessions[id] = m
+  db.order[#db.order + 1] = id
+  return m
+end
+
 -- ---------------------------------------------------------------- deletion and retention
 
 -- True if deleting would lose notes that were never exported (or changed since export).
