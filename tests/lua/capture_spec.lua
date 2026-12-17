@@ -287,6 +287,25 @@ describe("quest log", function()
     assert.equal(1800000020, o.t) -- keeps the time of the first change
   end)
 
+  it("0.6.11: doesn't read the quest log while nothing is recording, and measures again from Start", function()
+    local ns, db, _, api, ctx = setup()
+    local log = questLog(api, { { id = 205, title = "Fixture Hunt", objectives = { { "Fixture Wolf slain: 0/8" } } } })
+    local reads, count = 0, api.GetNumQuestLogEntries
+    api.GetNumQuestLogEntries = function() reads = reads + 1; return count() end
+    local on = false
+    ctx.active = function() return on end
+    for _ = 1, 50 do ns.capture.quests.onLogUpdate(ctx) end
+    assert.equal(0, reads)
+    assert.is_nil(ns.capture.quests.baseline)
+    on = true
+    log[1].objectives[1] = { "Fixture Wolf slain: 3/8" }
+    ns.capture.quests.onLogUpdate(ctx) -- first reading after recording starts: baseline only
+    assert.equal(1, reads)
+    assert.same({}, types(db))
+    log[1].objectives[1] = { "Fixture Wolf slain: 4/8" }; ns.capture.quests.onLogUpdate(ctx)
+    assert.same({ "quest.progress" }, types(db))
+  end)
+
   it("starts a new progress entry when something else happened in between", function()
     local ns, db, _, api, ctx = setup()
     local log = questLog(api, { { id = 204, title = "Fixture Hunt", objectives = { { "Fixture Wolf slain: 0/8" } } } })

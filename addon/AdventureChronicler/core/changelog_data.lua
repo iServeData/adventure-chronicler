@@ -4,6 +4,15 @@ local _, ns = ...
 ns = ns or {}
 
 ns.CHANGELOG = {
+  { version = "0.6.11", date = "2026-12-16", status = "prototype, unreleased",
+    title = "Lighter on the game, and /ac perf",
+    changes = {
+      { kind = "Improved", area = "Recorder",
+        text = "While nothing is recording, the add-on no longer reads your quest log each time it changes. Start and Continue read it again, so quest progress is still counted from then." },
+      { kind = "New", area = "Settings",
+        text = "/ac perf says how much memory the add-on uses, and its CPU time while the game's script profiling is on. It uses only the game's own counters." },
+    },
+  },
   { version = "0.6.10", date = "2026-12-15", status = "prototype, unreleased",
     title = "Merge recordings; the quest tracker keeps its height after a reload",
     changes = {

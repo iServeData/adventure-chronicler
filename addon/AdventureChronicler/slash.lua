@@ -22,6 +22,7 @@ local HELP = {
   "/ac quests  the Quest check window: Have I done it? and Party quests",
   "/ac report  copy a short problem report (version and settings, no log or names)",
   "/ac whatsnew  what changed in each version",
+  "/ac perf  this add-on's memory and CPU use (CPU needs the game's script profiling on)",
   "/ac set <setting> on|off  change a setting in chat",
   "/ac set lootquality all|common|uncommon|rare|epic  lowest loot quality recorded",
   "/ac set minimap off|on  hide or show the compass button on the minimap",
@@ -69,6 +70,7 @@ function ns.handleSlash(msg)
   elseif cmd == "quest" or cmd == "done" then App.questCheck(rest)
   elseif cmd == "quests" or cmd == "party" then App.partyQuests()
   elseif cmd == "report" then App.reportProblem()
+  elseif cmd == "perf" or cmd == "performance" then App.perf()
   elseif cmd == "whatsnew" or cmd == "news" or cmd == "changelog" then App.whatsNew()
   elseif cmd == "set" then
     local name, val = rest:match("^(%S+)%s+(%S+)$")

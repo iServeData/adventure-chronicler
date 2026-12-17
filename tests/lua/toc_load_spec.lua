@@ -280,12 +280,34 @@ describe("addon load (stubbed)", function()
       assert.is_false(settings.tracker_pos)
       ns.ui.settings.category = "Loot"
 
+      -- 0.6.11: /ac perf uses the game's own counters; CPU only while script profiling is on.
+      local saved = { _G.UpdateAddOnMemoryUsage, _G.GetAddOnMemoryUsage, _G.GetAddOnCPUUsage, _G.C_CVar }
+      local profiling = "0"
+      _G.UpdateAddOnMemoryUsage = function() end
+      _G.GetAddOnMemoryUsage = function(name) return name == "AdventureChronicler" and 1234.5 or 0 end
+      _G.GetAddOnCPUUsage = function() return 42 end
+      _G.C_CVar = { GetCVar = function(name) if name == "scriptProfile" then return profiling end end }
+      local from = #printed
+      slash("perf")
+      local said = table.concat(printed, "\n", from + 1)
+      assert.truthy(said:find("Memory: 1,234 KB.", 1, true))
+      assert.truthy(said:find("script profiling", 1, true))
+      assert.is_nil(said:find("CPU: 42", 1, true))
+      profiling = "1"
+      from = #printed
+      slash("perf")
+      said = table.concat(printed, "\n", from + 1)
+      assert.truthy(said:find("CPU: 42 ms since loading", 1, true))
+      assert.truthy(said:find("Recordings kept:", 1, true))
+      _G.UpdateAddOnMemoryUsage, _G.GetAddOnMemoryUsage, _G.GetAddOnCPUUsage, _G.C_CVar =
+        saved[1], saved[2], saved[3], saved[4]
+
       -- Report a problem: version and settings, no names, and where to paste it.
       ns.App.noteError("LOOT_READY", "Interface/AddOns/AdventureChronicler/capture/loot.lua:1: |cffff0000boom|r")
       slash("report")
       ns.ui.report.setWhat("The mini recorder didn't show")
       local report = ns.ui.report.text()
-      assert.truthy(report:find("Adventure Chronicler 0.6.10", 1, true))
+      assert.truthy(report:find("Adventure Chronicler 0.6.11", 1, true))
       assert.truthy(report:find("loot.lua:1: boom", 1, true))
       assert.truthy(report:find("What happened: The mini recorder didn't show", 1, true))
       assert.is_nil(report:find("Examplechar", 1, true)); assert.is_nil(report:find("Example Realm", 1, true))
@@ -595,7 +617,7 @@ describe("addon load (stubbed)", function()
       -- What's new opens on the newest version, and from Help.
       slash("whatsnew")
       assert.is_true(ns.ui.whatsnew.isShown())
-      assert.equal("0.6.10", ns.ui.whatsnew.current().version)
+      assert.equal("0.6.11", ns.ui.whatsnew.current().version)
 
       -- The review window's Filter only hides rows.
       slash("review")

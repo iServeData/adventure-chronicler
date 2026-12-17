@@ -2,6 +2,11 @@
 
 Built from `changelog.toml` by `tools/build_changelog.py`; edit that file, not this one.
 
+## 0.6.11 · 2026-12-16 · Lighter on the game, and /ac perf (prototype, unreleased)
+
+- **Improved** (Recorder): While nothing is recording, the add-on no longer reads your quest log each time it changes. Start and Continue read it again, so quest progress is still counted from then.
+- **New** (Settings): /ac perf says how much memory the add-on uses, and its CPU time while the game's script profiling is on. It uses only the game's own counters.
+
 ## 0.6.10 · 2026-12-15 · Merge recordings; the quest tracker keeps its height after a reload (prototype, unreleased)
 
 - **New** (Review): Select under the list of recordings shows a tick box on each stopped one. Merge makes one new recording from the ticked ones in time order, with the time between them as pauses and their notes and bookmarks kept. The originals stay until you delete them.

@@ -44,7 +44,8 @@ or a Markdown, text or HTML file.
   zone dividers in the tracker, Share in its heading, Share tracked and Share all in Quest check, and both
   Track all and Untrack all on a partly tracked zone. 0.6.9 makes Track this zone's quests use the zone
   headings in your quest log, with a subzone counting as its zone. 0.6.10 keeps the tracker's height after a
-  reload and adds Select and Merge in the review window to make one recording from several.
+  reload and adds Select and Merge in the review window to make one recording from several. 0.6.11 stops
+  reading the quest log while nothing is recording and adds `/ac perf`.
 - It records what the game reports and labels how sure it is (confirmed, seen, probably, uncertain). Entering
   a dungeon isn't treated as clearing it. Seeing a reward isn't treated as receiving it. One boss kill is one
   boss kill.
@@ -71,10 +72,24 @@ or a Markdown, text or HTML file.
 | `/ac quests` | The Quest check window: Have I done it?, and Party quests (Ask my party) |
 | `/ac report` | Report a problem: a short report to copy, with versions, settings and the last error the add-on caught. No names |
 | `/ac whatsnew` | Show what changed in each version. It also opens once after an update (`/ac set whatsnew off` to stop that) |
+| `/ac perf` | This add-on's memory use, and its CPU time while the game's script profiling is on (`/console scriptProfile 1`, then `/reload`; turn it off afterwards) |
 | `/ac set lootquality all\|common\|uncommon\|rare\|epic` | Lowest loot quality recorded. `/ac set lootquest`, `loottrade` and `lootjunk on\|off` leave out quest items, trade goods and grey items |
 | `/ac set <setting> on\|off` | Change settings (`prompt`, `pvp`, `loot`, `identity`, `classlevel`, `buttons`, `questtext`). `questtext` (off by default) also keeps the quest giver's full text. `buttons` shows or hides the small Open, Note, Bookmark, Pause, Stop, Export, Review, Quests and Settings buttons on the mini recorder (two rows). `minimap off\|on` hides or shows the minimap button |
 
 If another addon already uses `/ac`, use `/advchron` instead.
+
+## Game performance and safety
+
+- No constant per-frame work. The few per-frame handlers run only while their window is shown, and the timed
+  ones run once a second or five times a second. A test lists every one, so a new one has to be looked at.
+- Hidden windows don't redraw. Bursts of quest updates become one tracker redraw, which waits until a fight
+  ends when the game requires it.
+- It doesn't listen to the combat log, health, power or auras, and while nothing is recording it doesn't read
+  your quest log.
+- It never runs outside code, sends chat, casts or uses actions. Party quest checks are the only add-on
+  messages; those from outside your group are ignored, and only quest numbers within set limits are accepted.
+- Every handler is wrapped, so an error is noted for `/ac report` and the rest of your interface keeps working.
+- `/ac perf` shows what it costs on your PC, using the game's own counters.
 
 ## Repository layout
 

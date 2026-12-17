@@ -7,7 +7,7 @@ local L = ns.limits
 local App = { loaded = false, warnedFull = false }
 ns.App = App
 
-App.VERSION = "0.6.10"
+App.VERSION = "0.6.11"
 App.DEFAULT_SETTINGS = {
   prompt_on_instance = false,   -- ask (never auto-start) when entering a dungeon or raid
   record_pvp = true,            -- battleground entry/exit/result and own deaths
@@ -221,6 +221,7 @@ end
 App.ctx = {
   api = api,
   now = function() return App.now() end,
+  active = function() return App.db ~= nil and S.active(App.db) ~= nil end,
   record = function(obs, opts) return App.record(obs, opts) end,
   amend = function(key, data) return S.amendLast(App.db, App.now(), key, data) end,
   fillItemName = function(itemID, name) return S.fillItemName(App.db, App.now(), itemID, name) end,
@@ -531,6 +532,52 @@ function App.onRoster()
   ns.questcheck.onRoster(api)
   if ns.ui and ns.ui.questcheck then ns.ui.questcheck.refresh() end
   if ns.ui and ns.ui.tracker then ns.ui.tracker.refresh() end
+end
+
+-- /ac perf (0.6.11): this add-on's memory, and its CPU time when the game's script profiling is on.
+-- Only the game's own counters; nothing is sent anywhere.
+local function addonFn(name)
+  return (api.C_AddOns and api.C_AddOns[name]) or api[name]
+end
+local function cvar(name)
+  local f = (api.C_CVar and api.C_CVar.GetCVar) or api.GetCVar
+  if not f then return nil end
+  local ok, v = pcall(f, name)
+  return ok and v or nil
+end
+function App.perfReport()
+  local lines = {}
+  local upd, mem = addonFn("UpdateAddOnMemoryUsage"), addonFn("GetAddOnMemoryUsage")
+  if upd and mem then
+    pcall(upd)
+    local ok, kb = pcall(mem, "AdventureChronicler")
+    if ok and type(kb) == "number" then
+      lines[#lines + 1] = string.format("Memory: %s KB.", ns.questcheck.thousands(kb))
+    end
+  end
+  if #lines == 0 then lines[1] = "Memory: the game doesn't say." end
+  local cpu = addonFn("GetAddOnCPUUsage")
+  if tostring(cvar("scriptProfile")) == "1" and cpu then
+    local updCpu = addonFn("UpdateAddOnCPUUsage")
+    if updCpu then pcall(updCpu) end
+    local ok, ms = pcall(cpu, "AdventureChronicler")
+    local secs = api.GetTime and api.GetTime() or nil
+    if ok and type(ms) == "number" then
+      lines[#lines + 1] = string.format("CPU: %s ms since loading%s.", ns.questcheck.thousands(ms),
+        secs and secs > 0 and string.format(" (%.2f ms a second)", ms / secs) or "")
+    end
+  else
+    lines[#lines + 1] = "CPU: shown only while the game's script profiling is on (/console scriptProfile 1, "
+      .. "then /reload). Turn it off afterwards (/console scriptProfile 0), as it slows every add-on a little."
+  end
+  local n = 0
+  for _ in pairs((App.db and App.db.sessions) or {}) do n = n + 1 end
+  lines[#lines + 1] = string.format("Recordings kept: %d. Recording now: %s.", n,
+    (App.db and S.active(App.db)) and "yes" or "no")
+  return lines
+end
+function App.perf()
+  for _, line in ipairs(App.perfReport()) do App.print(line) end
 end
 
 function App.reportProblem()

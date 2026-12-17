@@ -278,8 +278,11 @@ Q.fillLate = fillLate
 
 -- QUEST_LOG_UPDATE: compare objective counts with the last reading. The first reading only sets
 -- the baseline; an objective seen for the first time is not counted as progress.
+-- 0.6.11: with no recording open the log isn't read at all (the event fires often); Start and Continue
+-- read it again, so progress is still measured from then.
 function Q.onLogUpdate(ctx)
   if Q.busy then return end
+  if ctx.active and not ctx.active() then Q.baseline = nil; return end
   local log = readLog(ctx.api)
   if next(Q.late) then fillLate(ctx, log) end
   local old = Q.baseline

@@ -169,5 +169,8 @@ Setup: install as in [install.md](install.md). Turn on Lua errors with `/console
 | 139 | Review window: press Select, tick two stopped recordings, press Merge 2 and say yes | A new recording "First and Second" appears with both recordings' events and notes in time order; the time between shows as a pause; both originals are still listed |
 | 140 | While recording, press Select | The recording that's running can't be ticked; Cancel hides the tick boxes |
 | 141 | Export the merged recording and import it on QuestersBoard beside a story that has one of the originals | The import says how many entries are new; what the original already has isn't added twice |
+| 142 | 0.6.11: type /ac perf | Memory in KB, a note on turning script profiling on for CPU, and how many recordings are kept |
+| 143 | /console scriptProfile 1, /reload, play a few minutes with the tracker on, /ac perf, then /console scriptProfile 0 and /reload | CPU in ms since loading and ms a second; note the numbers in the results. FPS doesn't change with the add-on on or off |
+| 144 | Not recording: complete a quest objective, then press Start and complete another | Only the one after Start is in the recording; the quest log snapshot from Start is there |
 
 Record the results in a copy of this table and add a summary to [test_results.md](test_results.md). Don't commit real exports or saved data.
